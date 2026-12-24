@@ -1,0 +1,24 @@
+{
+  "name": "velvet-booth",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node test/dev.mjs",
+    "test": "node test/api.mjs"
+  },
+  "dependencies": {
+    "@fontsource/figtree": "^5.3.1",
+    "@fontsource/shrikhand": "^5.3.1",
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/blob": "^3.0.1",
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "jsqr": "^1.4.0"
+  }
+}

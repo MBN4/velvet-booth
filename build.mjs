@@ -1,0 +1,8 @@
+// Puts the booth, the dashboard and the fonts together in public/.
+import {cpSync, rmSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'; import {buildSync} from 'esbuild';
+rmSync('public', {recursive: true, force: true}); mkdirSync('public/fonts', {recursive: true}); cpSync('site', 'public', {recursive: true}); cpSync('booth', 'public/booth', {recursive: true});
+for (const [a, b] of [['shrikhand/files/shrikhand-latin-400-normal', 'shrikhand'], ['figtree/files/figtree-latin-400-normal', 'figtree-400'], ['figtree/files/figtree-latin-700-normal', 'figtree-700']]) cpSync(`node_modules/@fontsource/${a}.woff2`, `public/fonts/${b}.woff2`);
+// Vercel's own upload code, for sending files straight to storage: its servers refuse bigger files
+buildSync({stdin: {contents: `import {uploadPresigned} from '@vercel/blob/client'; window.sendDirect = (key, blob, url, headers, clientPayload) => uploadPresigned(key, blob, {access: 'private', contentType: blob.type.split(';')[0], handleUploadUrl: url, headers, clientPayload});`, resolveDir: '.'}, bundle: true, minify: true, format: 'iife', platform: 'browser', target: 'es2021', outfile: 'public/booth/send.js', define: {'process.env.VERCEL_BLOB_API_URL': JSON.stringify(process.env.VERCEL_BLOB_API_URL || ''), 'process.env.NEXT_PUBLIC_VERCEL_BLOB_API_URL': '""'}, logLevel: 'warning'});
+const page = 'public/booth/index.html'; writeFileSync(page, readFileSync(page, 'utf8').replace('<meta charset="utf-8">', m => m + '\n<base href="/booth/">').replace('<script src="cloud.js">', '<script src="send.js"></script>\n$&'));
+if (!/<base /.test(readFileSync(page, 'utf8')) || !/send\.js/.test(readFileSync(page, 'utf8'))) throw new Error('booth/index.html has changed shape');

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Velvet photo booth</title>
+<meta name="claude:search" content="A touch-screen photo booth for parties and events. Guests tap a red velvet curtain, follow spoken or on-screen instructions, then make a photo, strip, GIF, boomerang, slow-motion clip, 360 video or video message. It has color filters and LUTs, glam smoothing, AI or green-screen backgrounds, props, stickers, music, animated overlays, and intro and outro clips. Guests can agree to terms, answer a survey and sign their print. Hosts design print layouts and set everything up behind a PIN.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Bebas+Neue&family=Caveat:wght@600&family=Cormorant+Garamond:wght@600&family=Figtree:wght@400;600;700&family=Fredoka:wght@600&family=Great+Vibes&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="attract">
+<div id="room"></div>
+
+<main id="booth" class="screen" inert>
+  <div class="modes" id="modes" role="radiogroup" aria-label="What to make"></div>
+  <div class="livebox" id="livebox">
+    <div class="live" id="live">
+      <canvas id="view" aria-label="Live camera preview"></canvas>
+      <div class="count" id="count" aria-live="assertive"></div>
+      <div class="pose" id="pose"></div>
+      <div class="ask" id="ask" hidden><p id="question"></p><button class="quiet" id="another">Another question</button></div>
+      <div class="rec" id="rec" hidden><i></i><b id="left"></b><span class="meter"><s id="level"></s></span><button class="main" id="stop">Stop</button></div>
+      <button class="quiet" id="helpBtn" hidden>How it works</button>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div class="tray" id="tray"></div>
+    <div class="pill" id="aiwait" role="status"></div>
+  </div>
+  <div class="deck">
+    <div class="tabs" id="deckTabs" role="tablist"><button role="tab" data-kind="look">Filter</button><button role="tab" data-kind="glam">Glam</button><button role="tab" data-kind="scene">Scene</button><button role="tab" data-kind="prop">Props</button></div>
+    <div class="filters" id="filters"></div>
+  </div>
+  <div class="shoot">
+    <button class="quiet" id="leave">Leave</button>
+    <button class="shutter" id="shutter" aria-label="Start countdown"><i></i></button>
+    <button class="quiet" id="flip">Flip camera</button>
+  </div>
+</main>
+
+<main id="review" class="screen" inert>
+  <div class="printbox" id="printbox">
+    <div class="slot"></div>
+    <div class="pill" id="working" role="status"></div>
+    <div class="printclip" id="printclip">
+      <div class="print" id="print">
+        <canvas id="sheet" aria-label="Your print"></canvas>
+        <div id="sel" tabindex="0" role="group" aria-label="Selected sticker. Arrow keys move it, plus and minus resize it, Delete removes it." hidden>
+          <button id="selX" aria-label="Remove sticker"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button id="selR" aria-label="Drag to resize and turn"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M4 4l16 16M20 16v4h-4"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="over">Overlay</button>
+      <button role="tab" data-tab="tune">Music</button>
+      <button role="tab" data-tab="speed">Speed</button>
+      <button role="tab" data-tab="stickers">Stickers</button>
+      <button role="tab" data-tab="prop">Props</button>
+      <button role="tab" data-tab="scene">Scene</button>
+      <button role="tab" data-tab="glam">Glam</button>
+      <button role="tab" data-tab="look">Filter</button>
+      <button role="tab" data-tab="frame">Frame</button>
+      <button role="tab" data-tab="sign">Sign</button>
+    </div>
+    <div class="options" id="options"></div>
+    <div class="row">
+      <button class="quiet" id="retake">Retake</button>
+      <button class="main" id="finish">Finish</button>
+    </div>
+  </div>
+</main>
+
+<main id="share" class="screen" inert>
+  <div class="hold"><img id="final" alt="Your finished print"><video id="finalv" muted loop playsinline aria-label="Your finished video" hidden></video></div>
+  <div class="panel">
+    <h2 id="shareTitle">It's yours</h2>
+    <div id="check" class="check-msg">
+      <label for="who">Who is it from?<input id="who" maxlength="40" autocomplete="off" placeholder="Optional"></label>
+      <button class="main" id="keepMsg">Keep this message</button>
+      <button class="quiet" id="again">Record it again</button>
+    </div>
+    <div id="qr" class="qr"></div>
+    <p id="shareNote" class="note"></p>
+    <button class="main" id="save">Save to this device</button>
+    <button class="quiet" id="toGallery">See the gallery</button>
+    <button class="quiet" id="done">Next guest</button>
+  </div>
+</main>
+
+<main id="gallery" class="screen" inert>
+  <header><h2 id="wallTitle">Tonight's prints</h2><button class="quiet" id="closeGallery">Close</button></header>
+  <div class="wall" id="wall"></div>
+</main>
+
+<main id="survey" class="screen" inert></main>
+
+<main id="forms" class="screen" inert>
+  <header><h2>Guest steps</h2><button class="main" id="closeForms">Done</button></header>
+  <div class="formcard"><div class="tabs" id="formTabs" role="tablist"><button role="tab" data-form="help">Instructions</button><button role="tab" data-form="ask">Questions</button><button role="tab" data-form="terms">Terms</button><button role="tab" data-form="answers">Answers</button></div><div id="formBody"></div></div>
+</main>
+
+<main id="layouts" class="screen" inert>
+  <header><h2>Print layouts</h2><button class="main" id="closeLayouts">Done</button></header>
+  <div class="shelf"><section id="mineBox"><h3>Your layouts</h3><div class="cards" id="mine"></div></section><section><h3>Start from a template</h3><div class="cards" id="temps"></div></section></div>
+</main>
+
+<main id="editor" class="screen" inert>
+  <header><input id="edName" maxlength="24" autocomplete="off" aria-label="Layout name"><button class="quiet" id="edUndo">Undo</button><button class="quiet" id="edRedo">Redo</button><button class="main" id="edDone">Done</button></header>
+  <div class="edstage" id="edStage"><div class="edpaper" id="edPaper"><canvas id="edCanvas" aria-label="Print layout"></canvas>
+    <div id="edSel" hidden><button id="edTurn" aria-label="Drag to turn"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M17 2v5h-5"/></svg></button><button id="edSize" aria-label="Drag to resize"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M4 4l16 16M20 16v4h-4"/></svg></button></div></div></div>
+  <aside class="edpanel">
+    <div class="row edadd"><button class="quiet" id="edPhoto">Add photo</button><button class="quiet" id="edText0">Add text</button><button class="quiet" id="edPic">Add picture</button><button class="quiet" id="edShape">Add shape</button><button class="quiet" id="edSign">Add signature</button><button class="quiet" id="edLogo">Add logo</button></div>
+    <div class="edhead"><h3 id="edWhat"></h3><button class="quiet" id="edAll">Print settings</button></div>
+    <div id="edProps"></div>
+    <h3>Everything on it, front to back</h3><div id="edLayers"></div>
+    <button class="quiet" id="edDelete">Delete layout</button>
+  </aside>
+</main>
+
+<canvas id="curtain" aria-hidden="true"></canvas>
+
+<main id="attract" class="screen">
+  <div class="sign">
+    <h1 id="title"></h1>
+    <p id="line2"></p>
+  </div>
+  <button class="start" id="start"><span id="bulbs" aria-hidden="true"></span><b id="startText">Touch to start</b></button>
+  <div class="corner">
+    <button class="quiet" id="openGallery">Gallery</button>
+    <button class="quiet" id="openSetup">Setup</button>
+  </div>
+</main>
+
+<dialog id="terms" aria-labelledby="termsTitle">
+  <h2 id="termsTitle">Before you start</h2>
+  <p id="termsText" tabindex="0"></p>
+  <div id="termsPad"></div>
+  <label class="check" id="shareRow" for="shareOk"><input id="shareOk" type="checkbox"><span>You can use my photos to promote your work. This is optional.</span></label>
+  <p id="termsMsg" class="note" role="alert"></p>
+  <button class="main" id="agree">I agree</button>
+  <button class="quiet" id="decline">No thanks</button>
+</dialog>
+
+<dialog id="guide" aria-labelledby="guideText">
+  <div id="guideSpot"></div>
+  <div id="guideCard">
+    <video id="guideVid" playsinline hidden></video>
+    <p class="note" id="guideNo"></p>
+    <h2 id="guideText" aria-live="polite"></h2>
+    <div class="row"><button class="quiet" id="guideSkip">Skip</button><button class="quiet" id="guideSound" hidden>Turn on sound</button><button class="main" id="guideNext">Next</button></div>
+  </div>
+</dialog>
+
+<dialog id="nocam">
+  <h2>No camera here</h2>
+  <p id="nocamWhy"></p>
+  <button class="main" id="useDemo">Try it with demo guests</button>
+  <button class="quiet" id="useFile">Use a photo from this device</button>
+  <button class="quiet" data-close>Go back</button>
+  <input type="file" id="file" accept="image/*" hidden>
+</dialog>
+
+<dialog id="pinbox">
+  <form id="pinform">
+    <h2>Host PIN</h2>
+    <input id="pintry" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Host PIN">
+    <p id="pinmsg" class="note" role="status"></p>
+    <button class="main">Open setup</button>
+    <button class="quiet" type="button" data-close>Go back</button>
+  </form>
+</dialog>
+
+<dialog id="setup">
+  <div class="setuphead"><h2>Setup</h2><button class="main" data-close>Done</button></div>
+  <form id="cloudBox" hidden>
+    <h3>Online sharing</h3>
+    <p id="cloudState" role="status"></p>
+    <div class="row" id="cloudPair"><input id="cloudCode" aria-label="Code from your dashboard" placeholder="Code from your dashboard" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="main">Connect</button></div>
+    <button type="button" class="quiet" id="cloudLeave">Disconnect</button>
+  </form>
+  <div class="fields">
+    <label for="s-title">Event name<input id="s-title" maxlength="32"></label>
+    <label for="s-line2">Second line<input id="s-line2" maxlength="44"></label>
+    <fieldset><legend>Curtain</legend><div id="s-curtain" class="swatches"></div></fieldset>
+    <fieldset class="wide"><legend>What guests can make</legend><div id="s-modes" class="picks"></div></fieldset>
+    <label for="s-count">Countdown<select id="s-count"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option></select></label>
+    <label for="s-idle">Close the curtain after<select id="s-idle"><option value="45">45 seconds idle</option><option value="90">90 seconds idle</option><option value="240">4 minutes idle</option></select></label>
+    <label for="s-link">Gallery link for the QR code<input id="s-link" type="url" placeholder="https://"><small>For example, a shared album. Guests scan it after each print.</small></label>
+    <label for="s-pin">Host PIN<input id="s-pin" inputmode="numeric" maxlength="8" autocomplete="off"><small>Guests need it to open setup. Leave it empty for no lock.</small></label>
+    <fieldset><legend>Your logo on prints</legend><div class="up" id="u-logo"></div><small>Replaces the event name. A PNG with a clear background works best.</small></fieldset>
+    <fieldset><legend>Your print frame</legend><div class="up" id="u-frame"></div><small>Fills the print behind the photos, and is picked for every guest.</small></fieldset>
+    <fieldset><legend>Your scenes</legend><div class="up" id="u-scene"></div><small>Up to six pictures guests can stand in front of.</small></fieldset>
+    <label for="s-key">How to remove the background<select id="s-key"><option value="0">AI, in any room</option><option value="1">Green screen</option><option value="2">Blue screen</option></select></label>
+    <label for="s-strength">Screen strength<select id="s-strength"><option value="0.75">Gentle</option><option value="1">Normal</option><option value="1.5">Strong</option></select><small>For green or blue screens. Use Strong if the screen still shows.</small></label>
+    <label for="s-spin">360 video films for<select id="s-spin"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select><small>Match this to one full turn of your arm.</small></label>
+    <label for="s-over">Overlay to start with<select id="s-over"></select><small>For GIFs and videos. Guests can change it.</small></label>
+    <label for="s-tune">Music to start with<select id="s-tune"></select><small>For slow-mo and 360 videos. Guests can change it.</small></label>
+    <fieldset><legend>Your music</legend><div class="up" id="u-music"></div><small>Up to six MP3 or M4A files. Only use music you have the rights to.</small></fieldset>
+    <fieldset><legend>Your video overlay</legend><div class="up" id="u-overlay"></div><small>A clear PNG placed on top of GIFs, slow-mo and 360 videos. 720 × 1280 suits 360.</small></fieldset>
+    <fieldset><legend>Your LUT filters</legend><div class="up" id="u-lut"></div><small>Up to six .cube files, shown with the other filters. Choose ones made for normal video, not log footage.</small></fieldset>
+    <fieldset class="wide clips"><legend>Intro and outro for slow-mo and 360 videos</legend>
+      <canvas id="peek" width="270" height="480" role="img" aria-label="Preview of your intro and outro"></canvas>
+      <div class="clipset">
+        <label for="s-intro">Starts with<select id="s-intro"></select></label><div class="up" id="u-intro"></div>
+        <label for="s-outro">Ends with<select id="s-outro"></select></label><div class="up" id="u-outro"></div>
+        <label for="s-bye">Closing words<input id="s-bye" maxlength="28"></label>
+        <button type="button" class="quiet" id="peekPlay">Play preview</button>
+        <small>Your own can be a picture or a video. Videos play for up to 6 seconds, without their sound.</small>
+      </div></fieldset>
+    <label for="s-length">Video message length<select id="s-length"><option value="15">Up to 15 seconds</option><option value="30">Up to 30 seconds</option><option value="60">Up to 1 minute</option></select></label>
+    <label for="s-asks">Questions for video messages<textarea id="s-asks" rows="4" maxlength="600"></textarea><small>One on each line. Guests see one at a time.</small></label>
+    <label class="check" for="s-open"><input id="s-open" type="checkbox">Show messages in the guest gallery</label>
+    <label class="check" for="s-sound"><input id="s-sound" type="checkbox">Sounds</label>
+  </div>
+  <div class="row">
+    <button class="quiet" id="full">Full screen</button>
+    <button class="quiet" id="openForms">Instructions, questions and terms</button>
+    <button class="quiet" id="openLayouts">Design print layouts</button>
+    <button class="quiet" id="book">Open guestbook</button>
+    <button class="quiet" id="wipe">Delete all prints and messages</button>
+    <claude-share></claude-share>
+  </div>
+</dialog>
+<input type="file" id="upfile" accept="image/*" hidden>
+<div id="toast" role="status"></div>
+
+<script src="gifenc.js"></script>
+<script src="qrcode.js"></script>
+<script src="curtain.js"></script>
+<script src="fx.js"></script>
+<script src="print.js"></script>
+<script src="forms.js"></script>
+<script src="layouts.js"></script>
+<script src="editor.js"></script>
+<script src="luts.js"></script>
+<script src="clips.js"></script>
+<script src="guide.js"></script>
+<script src="motion.js"></script>
+<script src="glam.js"></script>
+<script src="scenes.js"></script>
+<script src="ai.js"></script>
+<script src="cloud.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

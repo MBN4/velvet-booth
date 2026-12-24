@@ -1,0 +1,29 @@
+// Runs everything on this computer: the real server code with stand-ins for Neon (a local Postgres) and Vercel Blob. Nothing is kept.
+import http from 'node:http'; import {readFileSync, existsSync, statSync} from 'node:fs'; import {execSync} from 'node:child_process'; import {PGlite} from '@electric-sql/pglite'; import {neonConfig} from '@neondatabase/serverless';
+const PORT = +process.env.PORT || 8787, SIDE = PORT + 1, b64 = s => Buffer.from(s).toString('base64url'), read = q => new Promise(r => { const a = []; q.on('data', c => a.push(c)); q.on('end', () => r(Buffer.concat(a))); });
+Object.assign(process.env, {DATABASE_URL: 'postgres://u:p@db.localtest.example/x', BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_teststore_secret', INVITE_CODE: 'test-invite', VERCEL_BLOB_API_URL: `http://localhost:${SIDE}`}); execSync('node build.mjs', {stdio: 'inherit'});
+const pg = new PGlite(), raw = new Proxy({}, {get: () => v => v, has: () => true}), store = new Map(), {default: app} = await import('../api/index.js'); neonConfig.fetchEndpoint = `http://localhost:${SIDE}/sql`; export {pg, store};
+const query = async (db, {query: q, params}) => { const r = await db.query(q, params, {rowMode: 'array', parsers: raw}); return {rows: r.rows, fields: r.fields.map(f => ({name: f.name, dataTypeID: f.dataTypeID})), rowCount: r.affectedRows ?? r.rows.length, command: q.trim().split(' ')[0]}; };
+http.createServer(async (q, s) => {
+  const u = new URL(q.url, 'http://x'), cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization', 'access-control-allow-methods': '*'}, out = (c, o) => { s.writeHead(c, {'content-type': 'application/json', ...cors}); s.end(JSON.stringify(o)); }, err = (c, code) => out(c, {error: {code, message: code}}); if (q.method === 'OPTIONS') return out(200, {}); const b = await read(q), owner = q.headers.authorization === 'Bearer ' + process.env.BLOB_READ_WRITE_TOKEN;
+  const name = v => v.replace(/^http:\/\/[^/]+\//, ''), info = k => { const f = store.get(k); return {url: `http://localhost:${SIDE}/${k}`, downloadUrl: '', pathname: k, size: f.data.length, contentType: f.type, contentDisposition: '', cacheControl: '', uploadedAt: new Date(f.at), etag: '1'}; };
+  try {
+    if (u.pathname === '/sql') { const d = JSON.parse(b); try { return out(200, d.queries ? {results: await pg.transaction(async t => { const a = []; for (const x of d.queries) a.push(await query(t, x)); return a; })} : await query(pg, d)); } catch (e) { return out(400, {message: e.message, code: e.code}); } }
+    if (q.method === 'PUT') { const [p, sig] = u.searchParams.get('vercel-blob-delegation')?.split('.') || [], d = p && JSON.parse(Buffer.from(p, 'base64url')), k = u.searchParams.get('pathname'); if (sig !== 'ok' || d.pathname !== k || !u.searchParams.get('vercel-blob-signature') || d.validUntil < Date.now()) return err(403, 'forbidden'); if (q.headers['x-vercel-blob-access'] !== 'private') return err(400, 'bad_request'); const type = q.headers['x-content-type']; if (!d.allowedContentTypes.includes(type)) return err(400, 'content_type_not_allowed'); if (b.length > d.maximumSizeInBytes) return err(400, 'file_too_large'); store.set(k, {data: b, type, at: Date.now()}); return out(200, info(k)); }
+    if (!owner) return err(403, 'forbidden');
+    if (u.pathname === '/signed-token') { const d = JSON.parse(b); return out(200, {delegationToken: b64(JSON.stringify({storeId: 'teststore', ...d})) + '.ok', clientSigningToken: 'k', validUntil: d.validUntil}); }
+    if (u.pathname === '/delete') { for (const k of JSON.parse(b).urls) store.delete(name(k)); return out(200, {}); }
+    if (u.pathname === '/' && u.searchParams.has('url')) { const k = name(u.searchParams.get('url')); return store.has(k) ? out(200, info(k)) : err(404, 'not_found'); }
+    if (u.pathname === '/') return out(200, {blobs: [...store.keys()].map(info), hasMore: false});
+    const f = store.get(u.pathname.slice(1)); if (!f) { s.writeHead(404); return s.end(); } const m = !process.env.NO_RANGE && q.headers.range?.match(/(\d+)-(\d+)/), d = m ? f.data.subarray(+m[1], +m[2] + 1) : f.data; s.writeHead(m ? 206 : 200, {'content-type': f.type, 'content-length': d.length, ...(m && {'content-range': `bytes ${m[1]}-${m[2]}/${f.data.length}`})}); s.end(d);
+  } catch (e) { console.error('stand-in', e); err(500, 'x'); }
+}).listen(SIDE);
+const conf = JSON.parse(readFileSync('vercel.json')), MIME = {html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', woff2: 'font/woff2'};
+http.createServer(async (q, s) => {
+  const u = new URL(q.url, 'http://' + q.headers.host), h = {}; for (const r of conf.headers) if (new RegExp('^' + r.source + '$').test(u.pathname)) for (const x of r.headers) h[x.key] = x.value;
+  if (u.pathname === '/') { s.writeHead(302, {location: '/host'}); return s.end(); } let f = 'public' + u.pathname; if (existsSync(f) && statSync(f).isDirectory()) f += '/index.html'; if (!existsSync(f) && existsSync(f + '.html')) f += '.html';
+  if (existsSync(f) && !u.pathname.includes('..')) { s.writeHead(200, {'content-type': MIME[f.split('.').pop()] || 'application/octet-stream', ...h}); return s.end(readFileSync(f)); }
+  if (u.pathname === '/__test/sql' && q.method === 'POST') { await pg.exec(String(await read(q))); s.writeHead(200); return s.end(); } if (u.pathname === '/__test/files') { s.writeHead(200); return s.end(String(store.size)); }
+  const body = await read(q); if (body.length > 4.5e6) { s.writeHead(413); return s.end(); } // the same limit Vercel has
+  const r = await app.fetch(new Request(u, {method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : body})); s.writeHead(r.status, Object.fromEntries(r.headers)); s.end(Buffer.from(await r.arrayBuffer()));
+}).listen(PORT, () => console.log(`Ready on http://localhost:${PORT}  (invite code: test-invite)`));

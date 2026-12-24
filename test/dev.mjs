@@ -18,7 +18,7 @@ http.createServer(async (q, s) => {
     const f = store.get(u.pathname.slice(1)); if (!f) { s.writeHead(404); return s.end(); } const m = !process.env.NO_RANGE && q.headers.range?.match(/(\d+)-(\d+)/), d = m ? f.data.subarray(+m[1], +m[2] + 1) : f.data; s.writeHead(m ? 206 : 200, {'content-type': f.type, 'content-length': d.length, ...(m && {'content-range': `bytes ${m[1]}-${m[2]}/${f.data.length}`})}); s.end(d);
   } catch (e) { console.error('stand-in', e); err(500, 'x'); }
 }).listen(SIDE);
-const conf = JSON.parse(readFileSync('vercel.json')), MIME = {html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', woff2: 'font/woff2'};
+const conf = JSON.parse(readFileSync('vercel.json')), MIME = {html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', webp: 'image/webp', css: 'text/css', wasm: 'application/wasm', woff2: 'font/woff2'};
 http.createServer(async (q, s) => {
   const u = new URL(q.url, 'http://' + q.headers.host), h = {}; for (const r of conf.headers) if (new RegExp('^' + r.source + '$').test(u.pathname)) for (const x of r.headers) h[x.key] = x.value;
   if (u.pathname === '/') { s.writeHead(302, {location: '/host'}); return s.end(); } let f = 'public' + u.pathname; if (existsSync(f) && statSync(f).isDirectory()) f += '/index.html'; if (!existsSync(f) && existsSync(f + '.html')) f += '.html';

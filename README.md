@@ -20,6 +20,22 @@ The database tables are created on the first visit. Tables, files and accounts a
 | `CRON_SECRET` | Protects the nightly deletion of expired files |
 | `MAX_GB_PER_HOST` | Online space for each host. 0.9 unless you change it; raise it if your Vercel plan has more storage |
 
+## Cameras
+
+Choose one in the booth under **Setup > Camera**.
+
+| Camera | How it connects | Where it works |
+| --- | --- | --- |
+| Built-in or USB webcam | Appears in the list | Everywhere; iPads need USB-C and iPadOS 17 |
+| Anything with HDMI out | HDMI into a USB capture card, which appears in the list | Everywhere; iPads need USB-C and iPadOS 17 |
+| Canon, Nikon, Sony and other DSLR or mirrorless cameras with USB remote control | **Connect a DSLR**: live view, the real shutter, full-size photos, ISO and aperture | Chrome, Edge or Brave on a computer |
+
+USB control uses [web-gphoto2](https://github.com/GoogleChromeLabs/web-gphoto2) (LGPL, in `booth/tether/`). It needs the two `Cross-Origin-*` headers in `vercel.json`. macOS: close Photos and Image Capture first. Windows: install the WinUSB driver for the camera with Zadig. Set the camera to JPEG.
+
+## Pictures
+
+The backdrops, props and demo guests are 3D renders made for this booth. `art/` has the Blender scripts (`pip install bpy`), which light them with CC0 panoramas from Poly Haven placed in `art/hdri/`.
+
 ## On your own computer
 
-`npm install`, then `npm run dev` (nothing is kept). With that running, `npm test` runs the server checks, and `node test/visit.cjs` does a full visit in a browser (needs Playwright). Run one `npm run dev` per folder at a time.
+`npm install`, then `npm run dev` (nothing is kept). With that running, `npm test` runs the server checks, and `node test/visit.cjs` does a full visit in a browser (needs Playwright). `node test/cameras.cjs desk`, `phone` and `usb` check the cameras with pretend ones. Run one `npm run dev` per folder at a time.

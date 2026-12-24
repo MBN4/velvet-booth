@@ -7,7 +7,7 @@ const anim = (el, k, o) => el.animate(k, {fill: 'both', ...o, duration: calm ? 1
 const COLORS = {Crimson: ['#8c1230', '#4a0a1d', '#26040f'], Midnight: ['#1d3a8f', '#0f1f52', '#060d27'], Emerald: ['#0c6b4c', '#073e2d', '#031c14'], Plum: ['#6a1f83', '#3a1049', '#1a0622']};
 
 /* settings */
-const set = {title: 'Say Velvet!', line2: 'Step in, strike a pose', curtain: 'Crimson', count: '3', idle: '90', link: '', pin: '', key: '0', strength: '1', length: '30', open: false, hide: [], help: true, helpText: {...HELP}, voice: false, voiceName: '', intro: 'None', outro: 'None', bye: 'Thanks for coming', spin: '8', over: 'None', tune: 'No music', survey: false, questions: [{ask: 'How was your time in the booth?', kind: 'stars', options: [], must: false}, {ask: 'What was the best part of tonight?', kind: 'choice', options: ['The music', 'The food', 'The people', 'This booth'], must: false}], terms: false, termsText: TERMS, termsSign: false, share: false, signing: true, asks: 'What is your best memory of tonight?\nWhat advice would you give the hosts?\nTell us how you all met.\nWhat should happen at the next party?', sound: true};
+const set = {title: 'Say Velvet!', line2: 'Step in, strike a pose', curtain: 'Crimson', count: '3', idle: '90', link: '', pin: '', key: '0', strength: '1', length: '30', open: false, hide: [], help: true, helpText: {...HELP}, voice: false, voiceName: '', intro: 'None', outro: 'None', bye: 'Thanks for coming', spin: '8', over: 'None', tune: 'No music', survey: false, questions: [{ask: 'How was your time in the booth?', kind: 'stars', options: [], must: false}, {ask: 'What was the best part of tonight?', kind: 'choice', options: ['The music', 'The food', 'The people', 'This booth'], must: false}], terms: false, termsText: TERMS, termsSign: false, share: false, signing: true, cam: '', camName: '', mirror: 'auto', turn: '0', res: 'std', asks: 'What is your best memory of tonight?\nWhat advice would you give the hosts?\nTell us how you all met.\nWhat should happen at the next party?', sound: true};
 try { Object.assign(set, JSON.parse(localStorage.getItem('booth-setup') || '{}')); } catch {}
 set.helpText = {...HELP, ...set.helpText};
 if (!COLORS[set.curtain]) set.curtain = 'Crimson';
@@ -40,22 +40,34 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.close
 const video = document.createElement('video'); video.playsInline = true; video.muted = true;
 let source = null, stream = null, still = null, facing = 'user';
 const demo = document.createElement('canvas'); demo.width = 1280; demo.height = 960;
-function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
+function stopCamera() { Tether.stop(); stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; }
+let camNow = null; // a camera the guest switched to, for this visit only
+const filmed = () => source === 'camera' || source === 'tether';
+const mirrored = () => filmed() && (set.mirror === 'on' || set.mirror === 'auto' && (stream?.getVideoTracks()[0]?.getSettings().facingMode || facing) !== 'environment');
 async function openCamera() {
   stopCamera();
-  const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: facing, width: {ideal: 1920}, height: {ideal: 1440}}});
-  stream = s; video.srcObject = s; await video.play(); source = 'camera';
+  if (set.cam === 'usb' && !camNow) {
+    try { const no = Tether.blocked(); if (no) throw new Error(no); await Tether.start(); if (!Tether.frame) throw new Error('stopped'); source = 'tether'; return; }
+    catch (e) { console.warn('USB camera:', e.message); Tether.stop(); toast('The USB camera is not answering, so the booth is using another one. Check it in Setup.'); }
+  }
+  const big = set.res === 'max', want = camNow || (set.cam && set.cam !== 'usb' ? {id: set.cam, name: set.camName} : null); let s;
+  try { s = await Cams.open(want, facing, big); }
+  catch (e) { if (e.name !== 'Missing') throw e; toast(`${want.name || 'The chosen camera'} is not connected, so the booth is using another one.`); s = await Cams.open(null, facing, big); }
+  stream = s; video.srcObject = s; await video.play(); source = 'camera'; s.getVideoTracks()[0].onended = () => { if (stream === s) lostCamera(); };
 }
-function frameInto(cv, mirror) {
+function lostCamera() { if ($('setup').open) { stopCamera(); source = null; camSay('That camera was disconnected.'); fillCams(); return; } if (body.dataset.view === 'booth' && filmed()) { toast('The camera was disconnected.'); reset(); } }
+Tether.onlost = () => { if (source === 'tether' || $('setup').open) lostCamera(); };
+function frameInto(cv, mirror, full) {
   let src, w, h; const c = cv.getContext('2d'), t = performance.now() / 1000;
-  if (source === 'camera') { src = video; w = video.videoWidth; h = video.videoHeight; }
+  if (full || source === 'tether') { src = full || Tether.frame; w = src?.width; h = src?.height; }
+  else if (source === 'camera') { src = video; w = video.videoWidth; h = video.videoHeight; }
   else if (source === 'still') { src = still; w = still.width; h = still.height; }
   else { drawDemo(demo.getContext('2d'), 1280, 960, t); src = demo; w = 1280; h = 960; }
   if (!w) return null;
-  const k = Math.max(cv.width / w, cv.height / h), sw = cv.width / k, sh = cv.height / k;
-  c.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? cv.width : 0, 0);
-  c.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
-  return {k, ox: (w - sw) / 2, oy: (h - sh) / 2, t};
+  const turn = filmed() ? +set.turn : 0, [W, H] = turn % 180 ? [h, w] : [w, h], k = Math.max(cv.width / W, cv.height / H);
+  c.setTransform(mirror ? -k : k, 0, 0, k, cv.width / 2, cv.height / 2); c.rotate(turn * Math.PI / 180); c.imageSmoothingQuality = 'high';
+  c.drawImage(src, -w / 2, -h / 2, w, h); c.setTransform(1, 0, 0, 1, 0, 0);
+  return {k, ox: (W - cv.width / k) / 2, oy: (H - cv.height / k) / 2, t};
 }
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
 
@@ -104,6 +116,7 @@ const liveSize = new ResizeObserver(fitLive); liveSize.observe($('livebox'));
 const keyed = st => source === 'demo' || st?.demo ? 0 : +set.key; // demo guests come with their own cutout
 const wantsMask = st => st.scene > 0 && !keyed(st), wantsFace = st => st.prop > 0;
 async function getReady(st) {
+  try { await Promise.all([SCENES[st.scene]?.load?.(), PROPS[st.prop]?.load?.()]); } catch { throw new Error(NOART); }
   if (source === 'demo' || st.demo) return;
   if (wantsMask(st)) await AI.loadPerson(); if (wantsFace(st)) await AI.loadFace();
 }
@@ -127,18 +140,19 @@ function analyse(st, src, crop, had = {}, keep = 0, mirror = false) {
 function dress(cv, st, an, c = comp) {
   if (st.glam) cv = smooth(cv, st.soft);
   let out = cv;
-  if (st.scene && c && (keyed(st) || an.mask)) out = c(cv, keyed(st) ? null : an.mask, SCENES[st.scene], {key: keyed(st), strength: +set.strength});
+  if (st.scene && c && (keyed(st) || an.mask) && (!SCENES[st.scene].art || SCENES[st.scene].art())) out = c(cv, keyed(st) ? null : an.mask, SCENES[st.scene], {key: keyed(st), strength: +set.strength});
   if (st.prop && an?.faces) { const d = dress.c ||= canvas(1, 1); if (d.width !== cv.width || d.height !== cv.height) { d.width = cv.width; d.height = cv.height; } const x = d.getContext('2d'); x.drawImage(out, 0, 0); drawProps(x, an.faces, st.prop); out = d; }
   return out;
 }
 const lit = (cv, st) => st.glam && GLAM[st.glam].tone ? fxG(cv, GLAM[st.glam].tone) : cv;
+const NOART = 'That picture could not load. Check the connection and try again.', oops = e => toast(e.message === NOART ? NOART : NOAI);
 const NOAI = 'AI could not load on this device. Check the connection, or use a green screen in Setup.';
 let readyFor = {scene: 0, prop: 0};
 async function pickLive(kind, i) {
   live[kind] = i; if (!i) { readyFor[kind] = 0; return; }
   $('aiwait').textContent = 'Getting it ready'; const id = run;
   try { await getReady(live); if (live[kind] === i) readyFor[kind] = i; }
-  catch (e) { console.error(e); if (live[kind] === i) live[kind] = readyFor[kind] = 0; $('filters').sync?.(); toast(NOAI); }
+  catch (e) { console.error(e); if (live[kind] === i) live[kind] = readyFor[kind] = 0; $('filters').sync?.(); oops(e); }
   if (id === run) $('aiwait').textContent = '';
 }
 
@@ -150,10 +164,10 @@ const pic = src => Object.assign(new Image(), {src, alt: ''});
 function crossed() { const c = canvas(110, 110), x = c.getContext('2d'); x.strokeStyle = '#fff9'; x.lineWidth = 6; x.beginPath(); x.arc(55, 55, 26, 0, 7); x.moveTo(37, 73); x.lineTo(73, 37); x.stroke(); return c; }
 function blurIcon() { const c = canvas(110, 110), x = c.getContext('2d'); for (const [a, b, r, k] of [[25, 30, 34, '#ffb347'], [85, 45, 38, '#ff5a74'], [45, 90, 40, '#4fb7ee']]) { const g = x.createRadialGradient(a, b, 0, a, b, r * 1.5); g.addColorStop(0, k); g.addColorStop(1, k + '00'); x.fillStyle = g; x.fillRect(0, 0, 110, 110); } return c; }
 function picker(box, kind, st, pick, looks) {
-  box.setAttribute('role', 'radiogroup'); const names = {look: 'Filter', glam: 'Glam', scene: 'Scene', prop: 'Props'}, key = kind === 'look' ? 'filter' : kind; box.setAttribute('aria-label', names[kind]);
+  box.dataset.kind = kind; box.setAttribute('role', 'radiogroup'); const names = {look: 'Filter', glam: 'Glam', scene: 'Scene', prop: 'Props'}, key = kind === 'look' ? 'filter' : kind; box.setAttribute('aria-label', names[kind]);
   const items = kind === 'look' ? FILTERS.map((n, i) => [i, [looks[i], n]]) : kind === 'glam' ? GLAM.map((g, i) => [i, [looks[i], g.name]])
-    : kind === 'scene' ? SCENES.map((s, i) => [i, [s.art ? thumb(s.art()) : s.blur ? blurIcon() : crossed(), s.name]])
-    : PROPS.map((p, i) => [i, [p.on ? pic(p.on[0][0].img.src) : crossed(), p.name]]);
+    : kind === 'scene' ? SCENES.map((s, i) => [i, [s.thumb ? pic(s.thumb) : s.art ? thumb(s.art()) : s.blur ? blurIcon() : crossed(), s.name]])
+    : PROPS.map((p, i) => [i, [p.on ? pic(p.thumb) : crossed(), p.name]]);
   const slide = document.createElement('label'), r = Object.assign(document.createElement('input'), {type: 'range', min: .15, max: 1, step: .05, id: 'soft-' + box.id}); slide.className = 'smoothing'; slide.append('Smoothing', r);
   const showSlide = () => { if (kind !== 'glam') return; r.value = st.soft; slide.hidden = !st.glam; };
   radio(box, items, () => st[key], i => { pick(key, i); showSlide(); });
@@ -166,18 +180,21 @@ function setDeck(k) { deck = k; document.querySelectorAll('#deckTabs button').fo
 document.querySelectorAll('#deckTabs button').forEach(b => b.onclick = () => setDeck(b.dataset.kind));
 setDeck('look');
 
+// the picture lights up the booth around it
+const glow = $('glow').getContext('2d'); glow.fillStyle = '#26040f'; glow.fillRect(0, 0, 24, 16);
+function shine() { glow.globalAlpha = calm ? 1 : .22; glow.drawImage(view, 0, 0, 24, 16); }
 let film_ = null, tick = 0; const seen = {};
 function loop() {
   requestAnimationFrame(loop);
   if (body.dataset.view !== 'booth' || !source) return;
-  const selfie = source === 'camera' && facing === 'user', mirror = selfie && !MODES[mode].record && !MODES[mode].clip, crop = frameInto(raw, mirror); if (!crop) return;
+  const selfie = mirrored(), mirror = selfie && !MODES[mode].record && !MODES[mode].clip, crop = frameInto(raw, mirror); if (!crop) return;
   body.classList.toggle('mirrored', selfie && !mirror); // messages are filmed the right way round and only shown mirrored
   const st = {...live, scene: readyFor.scene, prop: readyFor.prop}; tick++;
   let out = raw;
   if (st.scene || st.prop || st.glam) {
     try { if ((st.scene || st.prop) && (source === 'demo' || tick % 2 || !seen.mask)) analyse(st, raw, crop, seen, .35); out = dress(raw, st, seen); } catch (e) { console.error(e); live.glam = live.scene = live.prop = readyFor.scene = readyFor.prop = 0; $('filters').sync?.(); toast(NOAI); }
   }
-  view.getContext('2d').drawImage(fx(lit(out, st), lutOf(live.filter)), 0, 0); film_?.frame();
+  view.getContext('2d').drawImage(fx(lit(out, st), lutOf(live.filter)), 0, 0); film_?.frame(); if (tick % 5 === 0) shine();
   if (!busy && deck === 'glam' && tick % 12 === 0) { const q = Math.min(raw.width, raw.height); tiny.getContext('2d').drawImage(raw, (raw.width - q) / 2, (raw.height - q) / 2, q, q, 0, 0, 110, 110); glamThumbs(tiny, glams); }
   if (!busy && deck === 'look' && tick % 8 === 0) { const q = Math.min(out.width, out.height); tiny.getContext('2d').drawImage(out, (out.width - q) / 2, (out.height - q) / 2, q, q, 0, 0, 110, 110); thumbs.forEach((t, i) => t.getContext('2d').drawImage(fxS(tiny, lutOf(i), i > 0), 0, 0)); }
 }
@@ -190,7 +207,7 @@ $('helpBtn').onclick = () => { if (!busy) guide.open(); };
 
 async function enter() {
   if (body.classList.contains('opening')) return;
-  const id = ++run; $('helpBtn').hidden = !set.help; $('flip').hidden = source !== 'camera';
+  const id = ++run; $('helpBtn').hidden = !set.help; $('flip').hidden = source !== 'camera'; body.classList.toggle('demo', source === 'demo');
   body.classList.add('opening'); show('booth'); $('attract').style.cssText = 'opacity:1;visibility:visible'; fitLive();
   noise(.9, .12, 500);
   await Curtain.part(); $('attract').style.cssText = ''; body.classList.remove('opening');
@@ -223,7 +240,12 @@ async function begin() {
 $('useDemo').onclick = () => { $('nocam').close(); source = 'demo'; enter(); };
 $('useFile').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { still = await createImageBitmap(f); source = 'still'; $('nocam').close(); enter(); } catch { $('nocamWhy').textContent = 'That file could not be opened as a photo. Choose a JPEG or PNG.'; } };
-$('flip').onclick = async () => { facing = facing === 'user' ? 'environment' : 'user'; try { await openCamera(); } catch { facing = facing === 'user' ? 'environment' : 'user'; toast('There is no other camera to switch to.'); try { await openCamera(); } catch { reset(); } } };
+$('flip').onclick = async () => {
+  const now = stream?.getVideoTracks()[0]?.getSettings() || {}, all = now.facingMode ? [] : await Cams.list(), was = camNow;
+  if (all.length > 1) { camNow = all[(all.findIndex(c => c.id === now.deviceId) + 1) % all.length]; try { await openCamera(); toast(camNow.name); return; } catch { camNow = was; } }
+  else { facing = facing === 'user' ? 'environment' : 'user'; try { if (!now.facingMode) throw 0; await openCamera(); return; } catch { facing = facing === 'user' ? 'environment' : 'user'; } }
+  toast('There is no other camera to switch to.'); try { await openCamera(); } catch { reset(); }
+};
 $('leave').onclick = () => reset();
 
 const POSES = [['Big smiles', 'Now a silly one', 'Strike a pose', 'Everyone squeeze in'], ['Look right here'], ['Move! Jump! Wave!'], ['Hair flip, jump, confetti!'], ['Keep dancing as it spins']];
@@ -237,7 +259,15 @@ async function countdown(id, secs, pose) {
   }
   $('count').textContent = ''; anim(p, [{opacity: 1}, {opacity: 0}], {duration: 120});
 }
-function shoot(M, crops) { const [, , w, h] = M.cells[cell] || M.cells[0], k = M.layout ? Math.min(2, Math.max(1, 640 / Math.max(w, h))) : 1, s = canvas(Math.round(w * k), Math.round(h * k)); crops.push(frameInto(s, false)); return s; }
+function shoot(M, crops, full) { const [, , w, h] = M.cells[cell] || M.cells[0], k = M.layout ? Math.min(2, Math.max(1, 640 / Math.max(w, h))) : 1, s = canvas(Math.round(w * k), Math.round(h * k)); crops.push(frameInto(s, false, full)); return s; }
+const flash = () => { noise(.12, .5, 2600); anim($('flash'), [{opacity: 1}, {opacity: 1, offset: .15}, {opacity: 0}], {duration: 650, easing: 'ease-out'}); };
+// a camera on USB fires its own shutter; everything else gives the frame that is on screen
+async function snap(M, crops) {
+  if (source !== 'tether') { const s = shoot(M, crops); flash(); return s; }
+  flash(); $('aiwait').textContent = 'Fetching the photo'; let full = null;
+  try { full = await Tether.shoot(); } catch (e) { console.warn('USB camera:', e.message); if (Tether.on) toast('The camera did not send that photo, so the live picture was used.'); }
+  $('aiwait').textContent = ''; const s = shoot(M, crops, full); full?.close(); return s;
+}
 $('shutter').onclick = async () => {
   if (busy) return; wake(); busy = true; const id = ++run, M = MODES[mode]; body.classList.add('shooting');
   if (M.record) { try { await message(id, M); } finally { busy = false; body.classList.remove('shooting'); $('aiwait').textContent = ''; $('count').textContent = ''; $('rec').hidden = true; } return; }
@@ -249,9 +279,8 @@ $('shutter').onclick = async () => {
       if (M.layout) { cell = i; fitLive(); }
       await countdown(id, i ? Math.min(3, +set.count) : +set.count, asks_[i % asks_.length]); if (id !== run) return;
       if (M.burst) { $('pose').textContent = 'Keep moving'; anim($('pose'), [{opacity: 1}, {opacity: 1}], {duration: 1}); const t0 = performance.now(), gap = M.gap || 90; for (let b = 0; b < M.burst; b++) { shots.push(shoot(M, crops)); if (!(b % (M.slow ? 6 : 1))) tone(300 + b * (M.slow ? 12 : 45), .05, .06); await sleep(Math.max(0, t0 + (b + 1) * gap - performance.now())); if (id !== run) return; } }
-      else shots.push(shoot(M, crops));
-      noise(.12, .5, 2600);
-      anim($('flash'), [{opacity: 1}, {opacity: 1, offset: .15}, {opacity: 0}], {duration: 650, easing: 'ease-out'});
+      else { shots.push(await snap(M, crops)); if (id !== run) return; }
+      if (M.burst) flash();
       if (M.shots > 1) {
         const t = canvas(220, 220 * shots[i].height / shots[i].width); t.getContext('2d').drawImage(view, 0, 0, t.width, t.height);
         $('tray').append(t); const a = $('live').getBoundingClientRect(), b = t.getBoundingClientRect();
@@ -324,7 +353,7 @@ const stopMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; };
 const asks = () => (set.asks || '').split('\n').map(s => s.trim()).filter(Boolean);
 function setGuest() {
   const on = mode === 'guest', q = asks(); $('ask').hidden = !on || !q.length; $('another').hidden = q.length < 2; $('question').textContent = q[asked % (q.length || 1)] || ''; $('shutter').ariaLabel = on ? 'Start recording' : 'Start countdown';
-  if (!on) stopMic(); else if (source === 'camera' && !mic) getMic();
+  if (!on) stopMic(); else if (filmed() && !mic) getMic();
 }
 $('another').onclick = () => { asked++; setGuest(); anim($('question'), [{opacity: 0, transform: 'translateY(-16px)'}, {opacity: 1, transform: 'none'}], {duration: 500, easing: SPRING}); };
 let micAsk = null;
@@ -336,7 +365,7 @@ const getMic = () => micAsk ||= (async () => {
 const videoType = () => window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
 async function message(id, M) {
   const type = videoType(); if (!type) { toast('This browser cannot record video. Use Safari or Chrome.'); return; }
-  if (source === 'camera' && !mic) { $('aiwait').textContent = 'Starting the microphone'; await getMic(); $('aiwait').textContent = ''; if (id !== run) return; }
+  if (filmed() && !mic) { $('aiwait').textContent = 'Starting the microphone'; await getMic(); $('aiwait').textContent = ''; if (id !== run) return; }
   await document.fonts.load('40px Shrikhand').catch(() => {});
   await countdown(id, 3, 'Get ready'); Voice.hush(); if (id !== run) return;
   const c = canvas(M.W, M.H), x = c.getContext('2d'), [cx, cy, cw, ch] = M.cells[0], frame = Math.max(0, FRAMES.findIndex(f => f.custom));
@@ -384,7 +413,7 @@ async function applyLook(j) {
 }
 async function pickJob(key, i) {
   const j = job, was = j[key]; j[key] = i; const t = setTimeout(() => { $('working').textContent = 'Developing'; }, 120);
-  try { await applyLook(j); } catch (e) { console.error(e); j[key] = was; $('options').firstChild.sync?.(); toast(NOAI); }
+  try { await applyLook(j); } catch (e) { console.error(e); j[key] = was; $('options').firstChild.sync?.(); oops(e); }
   clearTimeout(t); $('working').textContent = '';
 }
 function fitSheet() {
@@ -427,7 +456,7 @@ function setTab(t) {
   const box = document.createElement('div'); $('options').replaceChildren(box);
   if (t === 'stickers') {
     box.className = 'looks three stick';
-    STICKERS.forEach((s, i) => { const b = document.createElement('button'); b.ariaLabel = 'Add ' + s.name.toLowerCase(); b.append(Object.assign(new Image(), {src: s.img.src, alt: ''})); b.onclick = () => addSticker(i); box.append(b); });
+    STICKERS.forEach((s, i) => { const b = document.createElement('button'); b.ariaLabel = 'Add ' + s.name.toLowerCase(); b.append(pic(s.thumb || s.img.src)); b.onclick = async () => { const j = job; try { await s.load?.(); } catch { return toast(NOART); } if (job === j) addSticker(i); }; box.append(b); });
   } else if (t === 'over') {
     box.className = 'looks three'; const back = job.clip ? null : thumb(job.fil[0]);
     radio(box, OVERLAYS.map((o, i) => { const c = canvas(110, 110), x = c.getContext('2d'); if (back) x.drawImage(back, 0, 0); else { x.fillStyle = '#3d1a4a'; x.fillRect(0, 0, 110, 110); } if (o.draw) { x.save(); x.scale(.4, .4); o.draw(x, 275, 275, 900, 4000); x.restore(); } return [i, [o.draw ? c : crossed(), o.name]]; }), () => job.over, i => { job.over = i; need = true; }); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Overlay');
@@ -435,7 +464,7 @@ function setTab(t) {
   } else if (t === 'speed') { box.className = 'tunes'; radio(box, SPEEDS.map((o, i) => [i, [o.name]]), () => job.speed, i => { job.speed = i; rewind(job); }); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Speed');
   } else if (t === 'sign') signTab(box);
   else if (t !== 'frame') {
-    box.className = 'looks'; const m = thumb(job.raw[0]), g = GLAM.map(() => canvas(110, 110)); if (t === 'glam') { box.className = 'looks three'; glamThumbs(m, g); } box.id = 'opts';
+    box.className = 'looks three'; const m = thumb(job.raw[0]), g = GLAM.map(() => canvas(110, 110)); if (t === 'glam') { box.className = 'looks three'; glamThumbs(m, g); } box.id = 'opts';
     picker(box, t, job, pickJob, t === 'glam' ? g : t === 'look' ? FILTERS.map((n, i) => { const c = canvas(110, 110); c.getContext('2d').drawImage(fxS(m, lutOf(i)), 0, 0); return c; }) : []);
   } else {
     box.className = 'looks three'; box.setAttribute('role', 'radiogroup');
@@ -600,19 +629,69 @@ async function reset() {
   guide.close();   film_?.end(); asking?.stop(); guest = {files: []};
   const id = ++run; show('attract'); $('attract').style.opacity = 0; body.classList.remove('printing', 'parted'); noise(.8, .1, 420);
   await Curtain.close(); $('attract').style.opacity = ''; if (id !== run) return;
-  stopCamera(); source = null; dropJob(); mode = set.hide.includes('photo') ? '' : 'photo'; cell = 0; if (!mode) useLayouts(); Object.assign(live, START); book = false; forget(pending); pending = null; asked = 0; stopMic(); setGuest(); readyFor = {scene: 0, prop: 0}; $('modes').sync(); setDeck('look');
+  stopCamera(); source = null; camNow = null; dropJob(); mode = set.hide.includes('photo') ? '' : 'photo'; cell = 0; if (!mode) useLayouts(); Object.assign(live, START); book = false; forget(pending); pending = null; asked = 0; stopMic(); setGuest(); readyFor = {scene: 0, prop: 0}; $('modes').sync(); setDeck('look');
 }
 let idle; function poke() { clearTimeout(idle); if (body.dataset.view !== 'attract') idle = setTimeout(() => busy ? poke() : reset(), ['layouts', 'editor', 'forms'].includes(body.dataset.view) ? 9e5 : +set.idle * 1000); }
 for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, poke, {passive: true});
 
 /* host */
 $('book').onclick = () => { $('setup').close(); openGallery(true); };
-$('openSetup').onclick = () => { if (set.pin) { $('pintry').value = ''; $('pinmsg').textContent = ''; $('pinbox').showModal(); } else $('setup').showModal(); };
-$('pinform').onsubmit = e => { e.preventDefault(); if ($('pintry').value === set.pin) { $('pinbox').close(); $('setup').showModal(); } else { $('pinmsg').textContent = 'That PIN does not match.'; $('pintry').select(); } };
+$('openSetup').onclick = () => { if (set.pin) { $('pintry').value = ''; $('pinmsg').textContent = ''; $('pinbox').showModal(); } else openSetup(); };
+$('pinform').onsubmit = e => { e.preventDefault(); if ($('pintry').value === set.pin) { $('pinbox').close(); openSetup(); } else { $('pinmsg').textContent = 'That PIN does not match.'; $('pintry').select(); } };
 $('full').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { toast('Full screen is not available in this browser.'); } $('setup').close(); };
 $('wipe').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete all'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete all prints and messages'; }, 3500); return; }
   prints.forEach(p => p.url && URL.revokeObjectURL(p.url)); prints = []; try { db?.transaction('prints', 'readwrite').objectStore('prints').clear(); } catch {} b.textContent = 'All deleted'; };
-$('setup').addEventListener('close', () => { if (set.link && !/^https:\/\/\S+\.\S+/.test(set.link)) toast('The gallery link needs to start with https://'); });
+
+/* choosing a camera */
+let camTry = 0; const camSay = s => { $('camState').textContent = s; };
+async function fillCams() {
+  const all = await Cams.list(), e = $('s-cam'), opts = [new Option('Whichever this device picks', '')]; all.forEach(c => opts.push(new Option(c.name, c.id)));
+  if (set.cam && set.cam !== 'usb' && !all.some(c => c.id === set.cam)) { const twin = all.find(c => c.name === set.camName); if (twin) { set.cam = twin.id; store(); } else opts.push(new Option(`${set.camName || 'Chosen camera'} (not connected)`, set.cam)); }
+  if (set.cam === 'usb' || Tether.on) opts.push(new Option(Tether.on ? `${Tether.name} over USB` : `${set.camName || 'DSLR or mirrorless'} over USB`, 'usb'));
+  e.replaceChildren(...opts); e.value = set.cam;
+}
+async function tryCam() {
+  const me = ++camTry; camSay('Starting the camera'); $('camLight').className = 'wait';
+  try {
+    if (set.cam === 'usb') { const no = Tether.blocked(); if (no) throw new Error(no); if (!(await Tether.known()).length) throw new Error('none'); stopCamera(); await Tether.start(); if (!Tether.frame) throw new Error('stopped'); source = 'tether'; }
+    else await openCamera();
+    if (me !== camTry || !$('setup').open) { if (!$('setup').open) { stopCamera(); source = null; } return; }
+    await fillCams(); $('camLight').className = 'good'; const t = stream?.getVideoTracks()[0];
+    camSay(source === 'tether' ? Tether.name : `${Cams.clean(t.label) || 'Camera'}, ${video.videoWidth} × ${video.videoHeight}`);
+  } catch (e) {
+    if (me !== camTry) return; stopCamera(); source = null; $('camLight').className = 'bad'; console.warn('Camera:', e.name, e.message);
+    camSay(e.name === 'NotAllowedError' ? 'This browser is not letting the booth use the camera. Allow it in the address bar, then try again.' : set.cam === 'usb' ? /none|stopped/.test(e.message) ? 'No USB camera is connected yet. Plug it in, switch it on, then press Connect a DSLR.' : / /.test(e.message) && e.message.length > 60 ? e.message : usbHelp() : e.name === 'NotFoundError' ? 'No camera is connected to this device.' : 'That camera did not start. Close any other app that is using it, then try again.');
+  }
+  drawDials();
+}
+function usbHelp() {
+  const p = navigator.userAgentData?.platform || navigator.platform;
+  return 'The camera is plugged in but did not answer. Switch it off and on, set it to still photos, and turn off Wi-Fi on the camera. ' + (/mac/i.test(p) ? 'Then close Photos, Image Capture and the camera maker’s app, which hold on to cameras.' : /win/i.test(p) ? 'On Windows it also needs the WinUSB driver: install it for this camera with the free tool Zadig.' : 'If your files app opened the camera, eject it there first.');
+}
+function drawDials() {
+  const on = source === 'tether'; $('camShot').hidden = !on; $('camDials').hidden = !on; if (!on) return $('camDials').replaceChildren();
+  $('camDials').replaceChildren(...Tether.dials().map(d => { const l = make('label', {}, d.label), s = make('select'); s.append(...d.choices.map(c => new Option(c, c))); s.value = d.value; s.onchange = async () => { s.disabled = true; try { await Tether.change(d.name, s.value); } catch (e) { console.warn(e.message); toast('The camera did not accept that. Check its mode dial: M allows the most settings.'); } drawDials(); }; l.append(s); return l; }));
+  if (Tether.raw()) $('camDials').append(make('p', {className: 'note wide'}, 'The camera is saving RAW only, which the booth cannot open. Choose a JPEG picture type.'));
+}
+$('s-cam').onchange = e => { set.cam = e.target.value; if (set.cam !== 'usb') set.camName = set.cam ? e.target.selectedOptions[0].textContent : ''; store(); camNow = null; tryCam(); };
+$('camTest').onclick = tryCam;
+$('camUsb').onclick = async () => {
+  const no = Tether.blocked(); if (no) { $('camLight').className = 'bad'; return camSay(no); }
+  try { await Tether.ask(); } catch (e) { return camSay(e.name === 'NotFoundError' ? 'No camera was chosen. If yours was not in the list, check the cable and that the camera is on and awake.' : 'This browser did not allow USB devices.'); }
+  await Tether.leave(); set.cam = 'usb'; await tryCam(); if (Tether.on) { set.camName = Tether.name; } store(); fillCams();
+};
+let peekHold = null;
+$('camShot').onclick = async e => { const b = e.target; b.disabled = true; camSay('Taking a test photo'); try { const t0 = performance.now(), f = await Tether.shoot(); peekHold = f; camSay(`${f.width} × ${f.height} photo in ${((performance.now() - t0) / 1000).toFixed(1)} seconds`); setTimeout(() => { if (peekHold === f) peekHold = null; f.close(); }, 3000); } catch (x) { console.warn(x.message); camSay(Tether.raw() ? 'The camera sent a RAW file. Choose a JPEG picture type below.' : 'The camera did not send a photo. Try manual focus, and check there is a card in it.'); } b.disabled = false; };
+for (const k of ['mirror', 'turn', 'res']) { $('s-' + k).value = set[k]; $('s-' + k).onchange = e => { set[k] = e.target.value; store(); if (k === 'res' && source === 'camera') tryCam(); }; }
+(function camLoop() { requestAnimationFrame(camLoop); if (!$('setup').open || !filmed()) return; frameInto($('camPeek'), mirrored(), peekHold); })();
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if ($('setup').open) fillCams(); });
+const openSetup = () => { $('setup').showModal(); $('setupBody').scrollTop = 0; $('camLight').className = ''; camSay(set.cam ? 'Press Test camera to check it.' : 'Press Test camera to see the picture and find every camera.'); $('camPeek').getContext('2d').clearRect(0, 0, 640, 400); fillCams(); drawDials(); };
+{ // side navigation follows the page
+  const secs = [...document.querySelectorAll('#setupBody section')], nav = $('setupNav'), at = i => [...nav.children].forEach((b, n) => { b.setAttribute('aria-current', n === i); if (n === i && nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - 60, behavior: 'smooth'}); });
+  nav.append(...secs.map(s => make('button', {type: 'button', className: '', onclick: () => $('setupBody').scrollTo({top: s.offsetTop - $('setupBody').offsetTop, behavior: calm ? 'auto' : 'smooth'})}, s.dataset.name))); at(0);
+  $('setupBody').addEventListener('scroll', () => { const b = $('setupBody'), y = b.scrollTop + 90, i = b.scrollTop + b.clientHeight >= b.scrollHeight - 4 ? secs.length - 1 : secs.findLastIndex(s => s.offsetTop - b.offsetTop <= y); at(Math.max(0, i)); }, {passive: true});
+}
+$('setup').addEventListener('close', () => { camTry++; peekHold = null; if (filmed() && body.dataset.view === 'attract') { stopCamera(); source = null; } if (set.link && !/^https:\/\/\S+\.\S+/.test(set.link)) toast('The gallery link needs to start with https://'); });
 
 /* online sharing */
 const cloud = makeCloud({items: () => prints, save: i => { if (prints.includes(i)) keep(i); }, changed: drawCloud});
@@ -692,7 +771,7 @@ $('peekPlay').onclick = async () => {
   await document.fonts.load('40px Shrikhand').catch(() => {}); const [a, b] = await Promise.all([cue('intro'), cue('outro')]), parts = [...(a ? [a] : []), {len: 1200, start() {}, stop() {}}, ...(b ? [b] : [])];
   for (const p of parts) { if (me !== peeking) return; p.start(); const t0 = performance.now(); await new Promise(done => { const step = now => { const t = Math.max(0, now - t0) / p.len; if (me !== peeking || !$('setup').open || t >= 1) { p.stop(); return done(); } drawDemo(back.getContext('2d'), 1280, 960, now / 1000); const w = 960 * W / H; c.drawImage(back, (1280 - w) / 2, 0, w, 960, 0, 0, W, H); if (p.draw) { c.save(); p.draw(c, W, H, t, said); c.restore(); } requestAnimationFrame(step); }; requestAnimationFrame(step); }); }
 };
-{ const c = $('peek').getContext('2d'); drawDemo(demo.getContext('2d'), 1280, 960, 1); c.drawImage(demo, 370, 0, 540, 960, 0, 0, 270, 480); }
+{ const c = $('peek').getContext('2d'); const go = () => { drawDemo(demo.getContext('2d'), 1280, 960, 1); c.drawImage(demo, 370, 0, 540, 960, 0, 0, 270, 480); }; go(); demoReady.then(() => { go(); poses.length = 0; useLayouts(); }); }
 ready.then(() => { if (!db) return; const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = async () => { const old = (await Promise.all(q.result.map(r => open(r).catch(() => null)))).filter(Boolean); files = [...old, ...files]; const used = new Set(layouts.flatMap(L => L.items.map(i => i.file))); files.filter(f => f.kind === 'art' && !used.has(f.id)).forEach(drop); useFiles(); useLayouts(); }; });
 
 /* chasing bulbs round the start button */

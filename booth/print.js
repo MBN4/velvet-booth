@@ -35,17 +35,9 @@ const FRAMES = [
     for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9; c.beginPath(); c.moveTo(W / 2, H * .93); c.lineTo(W / 2 + Math.cos(a) * R, H * .93 + Math.sin(a) * R); c.lineTo(W / 2 + Math.cos(a + .175) * R, H * .93 + Math.sin(a + .175) * R); c.fill(); } }, plate: '#ffe2b0'},
   {name: 'Night', ink: '#fff', bg(c, W, H) { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); }},
 ];
-const O = 'stroke="#1b0710" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
 const STICKERS = [
-  ['Shades', 200, 80, `<path d="M8 14h184l-6 20c-3 24-16 38-40 38-22 0-34-14-37-36h-18c-3 22-15 36-37 36-24 0-37-14-40-38z" fill="#16151d" ${O}/><path d="M28 28l22 0-14 24zM124 28h22l-14 24z" fill="#fff" opacity=".5"/>`],
-  ['Heart glasses', 210, 100, `<path d="M52 90C10 62 6 40 12 26c8-18 32-18 40 0 8-18 32-18 40 0 6 14 2 36-40 64zM158 90c-42-28-46-50-40-64 8-18 32-18 40 0 8-18 32-18 40 0 6 14 2 36-40 64z" fill="#ff4d6d" ${O}/><path d="M92 38q13-10 26 0" fill="none" ${O}/><path d="M24 34q4-10 14-10M130 34q4-10 14-10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`],
-  ['Moustache', 200, 80, `<path d="M100 26c14-20 44-20 56 4 8 16 22 16 36 2-2 26-22 42-48 40-22-2-34-12-44-24-10 12-22 22-44 24-26 2-46-14-48-40 14 14 28 14 36-2 12-24 42-24 56-4z" fill="#3b1d10" ${O}/>`],
-  ['Party hat', 150, 190, `<path d="M75 28 138 176q-63 18-126 0z" fill="#19a7a0" ${O}/><path d="M56 73l44 14M39 113l72 22M24 150l66 24" stroke="#ffd23f" stroke-width="11"/><path d="M75 4l8 14 16-2-9 14 9 14-16-2-8 14-8-14-16 2 9-14-9-14 16 2z" fill="#ff5a5f" ${O}/>`],
-  ['Crown', 200, 140, `<path d="M20 126 8 36l46 36L100 12l46 60 46-36-12 90z" fill="#ffc52e" ${O}/><path d="M22 106h156" ${O}/><circle cx="100" cy="86" r="11" fill="#ff4d6d" ${O}/><circle cx="56" cy="90" r="8" fill="#19a7a0" ${O}/><circle cx="144" cy="90" r="8" fill="#19a7a0" ${O}/>`],
-  ['Bow tie', 200, 110, `<path d="M90 46 20 10q-14 45 0 90l70-36zM110 46l70-36q14 45 0 90l-70-36z" fill="#d61f45" ${O}/><rect x="82" y="36" width="36" height="38" rx="10" fill="#ff5a74" ${O}/>`],
-  ['Star', 160, 160, `<path d="M80 8l21 46 51 6-38 34 11 50-45-26-45 26 11-50L8 60l51-6z" fill="#ffd23f" ${O}/><path d="M62 74v8M98 74v8M62 98q18 16 36 0" fill="none" ${O}/>`],
-  ['Heart', 160, 150, `<path d="M80 140C6 88 4 46 20 24 38 2 70 8 80 38 90 8 122 2 140 24c16 22 14 64-60 116z" fill="#ff4d6d" ${O}/><path d="M30 48q2-20 20-22" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>`],
-  ['Hooray bubble', 230, 150, `<path d="M20 10h190q12 0 12 12v70q0 12-12 12H100l-40 36 4-36H20q-12 0-12-12V22q0-12 12-12z" fill="#fff" ${O}/><text x="115" y="72" font-family="Georgia,serif" font-weight="900" font-style="italic" font-size="44" text-anchor="middle" fill="#d61f45">Hooray!</text>`],
+  ['Heart', 170, 160, `<path d="M85 144C14 94 12 54 26 34 42 12 74 18 85 46 96 18 128 12 144 34c14 20 12 60-59 110z" fill="#e8274b" stroke="#fff" stroke-width="12" stroke-linejoin="round" paint-order="stroke"/><path d="M40 58q2-18 18-21" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".8"/>`],
+  ['Star', 170, 168, `<path d="M85 16l20 45 49 6-36 34 10 49-43-25-43 25 10-49L16 67l49-6z" fill="#ffc52e" stroke="#fff" stroke-width="13" stroke-linejoin="round" paint-order="stroke"/>`],
 ].map(([name, w, h, body]) => { const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 3}" height="${h * 3}" viewBox="0 0 ${w} ${h}">${body}</svg>`); return {name, w, h, img}; });
 
 function fitText(c, s, max, size) { do c.font = `${size}px Shrikhand, Georgia, serif`; while (c.measureText(s).width > max && --size > 12); return size; }
@@ -79,28 +71,14 @@ function drawStickers(c, job) {
   for (const k of job.stickers) { const S = stickerOf(k), h = k.s * S.h / S.w; c.save(); c.translate(k.x, k.y); c.rotate(k.r); c.drawImage(S.img, -k.s / 2, -h / 2, k.s, h); c.restore(); }
 }
 
-// Stand-in guests for devices without a camera
-const demoPeople = (W, H, t) => [[.31, .5], [.69, .5], [.5, .6]].map(([x, y], k) => { const u = H * .17; return {u, x: W * x + Math.sin(t * 1.3 + k * 2) * u * .12, y: H * y + Math.abs(Math.sin(t * 2.6 + k)) * -u * .16, r: Math.sin(t * 1.7 + k) * .07, e: u * .82}; });
+// Stand-in guests for devices without a camera: rendered in 3D, like the props. Each has three moods.
+const GUESTS = [0, 1, 2].map(k => [0, 1, 2].map(m => Object.assign(new Image(), {src: `guests/${k}${m}.webp`}))), demoReady = Promise.all(GUESTS.flat().map(g => g.decode().catch(() => {})));
+const demoPeople = (W, H, t) => [[.28, .45], [.72, .47], [.5, .56]].map(([x, y], k) => { const u = H * .17; return {u, x: W * x + Math.sin(t * 1.3 + k * 2) * u * .12, y: H * y + Math.abs(Math.sin(t * 2.6 + k)) * -u * .16, r: Math.sin(t * 1.7 + k) * .07, e: u * .68}; });
 function drawDemo(c, W, H, t, only) {
-  if (!only) {
-  c.fillStyle = '#2b7a78'; c.fillRect(0, 0, W, H); c.fillStyle = '#358f8b';
-  for (let i = -2; i < 14; i++) { c.beginPath(); c.moveTo(i * W / 9, 0); c.lineTo(i * W / 9 + W / 18, 0); c.lineTo(i * W / 9 - W / 18, H); c.lineTo(i * W / 9 - W / 9, H); c.fill(); }
-  }
-  const spots = demoPeople(W, H, t), act = Math.floor(t / 2.4) % 3;
-  [[.31, .5, '#c98556', '#1d1210', '#ffd23f', 0], [.69, .5, '#f3c6a0', '#b5431d', '#ff5a5f', 1], [.5, .6, '#7b4a2e', '#0f0b12', '#fff3dc', 2]].forEach(([x, y, skin, hair, top, k]) => {
-    const {u, x: px, y: py, r} = spots[k]; c.save(); c.translate(px, py); c.rotate(r); c.scale(u, u);
-    const f = (col, d) => { c.fillStyle = col; c.beginPath(); d(); c.fill(); };
-    if (k === 1) f(hair, () => { c.ellipse(0, .25, 1.13, 1.35, 0, 0, 7); });
-    if (k === 2) f(hair, () => { c.arc(0, -.35, 1.25, 0, 7); });
-    f(top, () => { c.ellipse(0, 3.1, 1.75, 1.75, 0, 0, 7); });
-    f(skin, () => { c.rect(-.32, .7, .64, .85); }); f(skin, () => { c.ellipse(0, 0, .88, 1.02, 0, 0, 7); });
-    if (k !== 2) f(hair, () => { c.ellipse(0, -.62, .92, .55, k ? -.18 : .12, Math.PI, 0); });
-    const wink = (Math.sin(t * 1.1 + k * 3) > .93) || (act === 2 && k === 1);
-    for (const s of [-1, 1]) if (wink && (s > 0 || act !== 2)) { c.strokeStyle = '#1b0f0c'; c.lineWidth = .07; c.beginPath(); c.arc(s * .33, 0, .13, Math.PI, 0); c.stroke(); } else f('#1b0f0c', () => { c.ellipse(s * .33, -.05, .1, .13, 0, 0, 7); });
-    if (act === 1 && k !== 1) f('#5a1420', () => { c.ellipse(0, .5, .22, .28, 0, 0, 7); });
-    else { f('#fff', () => { c.arc(0, .32, .4, .1, Math.PI - .1); }); }
-    f('#ff7a6b55', () => { c.arc(-.55, .27, .17, 0, 7); }); f('#ff7a6b55', () => { c.arc(.55, .27, .17, 0, 7); });
-    if ((act + k) % 3 !== 1) { const s = k === 1 ? 1 : -1; c.strokeStyle = skin; c.lineWidth = .4; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 1.2, 2.2); c.lineTo(s * 1.55, .7); c.stroke(); c.lineWidth = .17; c.beginPath(); c.moveTo(s * 1.5, .6); c.lineTo(s * 1.35, -.02); c.moveTo(s * 1.62, .6); c.lineTo(s * 1.8, 0); c.stroke(); }
-    c.restore();
+  if (!only) { const g = c.createRadialGradient(W * .4, H * .25, 0, W * .5, H * .4, W * .75); g.addColorStop(0, '#7fb3ab'); g.addColorStop(.6, '#3f7f7c'); g.addColorStop(1, '#23504f'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  const act = Math.floor(t / 2.4) % 3;
+  demoPeople(W, H, t).forEach(({x, y, r, e}, k) => {
+    const g = GUESTS[k][(act + k) % 3]; if (!g.complete || !g.naturalWidth) return;
+    c.save(); c.translate(x, y); c.rotate(r); if (!only) { c.shadowColor = '#0a1f1f70'; c.shadowBlur = e * .5; c.shadowOffsetY = e * .12; } c.drawImage(g, -3.1 * e, -2.85 * e, 6.2 * e, 8 * e); c.restore();
   });
 }

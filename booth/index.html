@@ -121,6 +121,7 @@
 </main>
 
 <canvas id="curtain" aria-hidden="true"></canvas>
+<canvas id="glow" width="24" height="16" aria-hidden="true"></canvas>
 
 <main id="attract" class="screen">
   <div class="sign">
@@ -175,32 +176,53 @@
 
 <dialog id="setup">
   <div class="setuphead"><h2>Setup</h2><button class="main" data-close>Done</button></div>
-  <form id="cloudBox" hidden>
-    <h3>Online sharing</h3>
-    <p id="cloudState" role="status"></p>
-    <div class="row" id="cloudPair"><input id="cloudCode" aria-label="Code from your dashboard" placeholder="Code from your dashboard" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="main">Connect</button></div>
-    <button type="button" class="quiet" id="cloudLeave">Disconnect</button>
-  </form>
+  <nav id="setupNav" aria-label="Setup sections"></nav>
+  <div id="setupBody">
+  <section data-name="Event"><h3>Event</h3>
   <div class="fields">
     <label for="s-title">Event name<input id="s-title" maxlength="32"></label>
     <label for="s-line2">Second line<input id="s-line2" maxlength="44"></label>
     <fieldset><legend>Curtain</legend><div id="s-curtain" class="swatches"></div></fieldset>
+    <fieldset><legend>Your logo on prints</legend><div class="up" id="u-logo"></div><small>Replaces the event name. A PNG with a clear background works best.</small></fieldset>
+    <fieldset><legend>Your print frame</legend><div class="up" id="u-frame"></div><small>Fills the print behind the photos, and is picked for every guest.</small></fieldset>
+  </div></section>
+  <section data-name="Camera"><h3>Camera</h3>
+  <div class="fields">
+    <div class="wide camview"><canvas id="camPeek" width="640" height="400" role="img" aria-label="Camera test picture"></canvas><p><i id="camLight"></i><span id="camState" role="status"></span></p></div>
+    <div class="wide row"><button type="button" class="main" id="camTest">Test camera</button><button type="button" class="quiet" id="camUsb">Connect a DSLR</button><button type="button" class="quiet" id="camShot" hidden>Take a test photo</button></div>
+    <label for="s-cam">Camera<select id="s-cam"></select></label>
+    <label for="s-mirror">Live picture<select id="s-mirror"><option value="auto">Mirrored, except back cameras</option><option value="on">Always mirrored</option><option value="off">Never mirrored</option></select><small>Prints are never mirrored.</small></label>
+    <label for="s-turn">Turn the picture<select id="s-turn"><option value="0">No turn</option><option value="90">Quarter turn right</option><option value="270">Quarter turn left</option><option value="180">Upside down</option></select><small>For a camera mounted on its side.</small></label>
+    <label for="s-res">Picture size<select id="s-res"><option value="std">Standard, smoothest</option><option value="max">Largest the camera has</option></select></label>
+    <div class="wide fields" id="camDials" hidden></div>
+    <details class="wide"><summary>Which cameras work, and how to plug them in</summary><dl>
+      <dt>Webcams</dt><dd>Plug it in by USB and choose it above. iPads with USB-C can use one too, from iPadOS 17.</dd>
+      <dt>Any camera with HDMI out</dt><dd>Run HDMI from the camera to a USB capture card, turn on clean HDMI output in the camera’s menu, and choose the card above. This works with nearly every DSLR, mirrorless and camcorder, on computers and USB-C iPads.</dd>
+      <dt>DSLR and mirrorless over USB</dt><dd>Press Connect a DSLR. The booth shows the camera’s live view, fires its real shutter and brings back the full-size photo. It needs Chrome, Edge or Brave on a computer, and a camera with USB remote control: most Canon EOS, Nikon and Sony Alpha models have it.</dd>
+      <dt>The camera maker’s webcam app</dt><dd>EOS Webcam Utility, Nikon Webcam Utility, Imaging Edge Webcam and similar apps make the camera appear in the list above.</dd></dl></details>
+  </div></section>
+  <section data-name="Booth"><h3>Booth</h3>
+  <div class="fields">
     <fieldset class="wide"><legend>What guests can make</legend><div id="s-modes" class="picks"></div></fieldset>
     <label for="s-count">Countdown<select id="s-count"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option></select></label>
     <label for="s-idle">Close the curtain after<select id="s-idle"><option value="45">45 seconds idle</option><option value="90">90 seconds idle</option><option value="240">4 minutes idle</option></select></label>
-    <label for="s-link">Gallery link for the QR code<input id="s-link" type="url" placeholder="https://"><small>For example, a shared album. Guests scan it after each print.</small></label>
     <label for="s-pin">Host PIN<input id="s-pin" inputmode="numeric" maxlength="8" autocomplete="off"><small>Guests need it to open setup. Leave it empty for no lock.</small></label>
-    <fieldset><legend>Your logo on prints</legend><div class="up" id="u-logo"></div><small>Replaces the event name. A PNG with a clear background works best.</small></fieldset>
-    <fieldset><legend>Your print frame</legend><div class="up" id="u-frame"></div><small>Fills the print behind the photos, and is picked for every guest.</small></fieldset>
-    <fieldset><legend>Your scenes</legend><div class="up" id="u-scene"></div><small>Up to six pictures guests can stand in front of.</small></fieldset>
+    <label class="check" for="s-sound"><input id="s-sound" type="checkbox">Sounds</label>
+  </div></section>
+  <section data-name="Backgrounds and filters"><h3>Backgrounds and filters</h3>
+  <div class="fields">
     <label for="s-key">How to remove the background<select id="s-key"><option value="0">AI, in any room</option><option value="1">Green screen</option><option value="2">Blue screen</option></select></label>
     <label for="s-strength">Screen strength<select id="s-strength"><option value="0.75">Gentle</option><option value="1">Normal</option><option value="1.5">Strong</option></select><small>For green or blue screens. Use Strong if the screen still shows.</small></label>
+    <fieldset><legend>Your scenes</legend><div class="up" id="u-scene"></div><small>Up to six pictures guests can stand in front of.</small></fieldset>
+    <fieldset><legend>Your LUT filters</legend><div class="up" id="u-lut"></div><small>Up to six .cube files, shown with the other filters. Choose ones made for normal video, not log footage.</small></fieldset>
+  </div></section>
+  <section data-name="Video and music"><h3>Video and music</h3>
+  <div class="fields">
     <label for="s-spin">360 video films for<select id="s-spin"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select><small>Match this to one full turn of your arm.</small></label>
     <label for="s-over">Overlay to start with<select id="s-over"></select><small>For GIFs and videos. Guests can change it.</small></label>
     <label for="s-tune">Music to start with<select id="s-tune"></select><small>For slow-mo and 360 videos. Guests can change it.</small></label>
     <fieldset><legend>Your music</legend><div class="up" id="u-music"></div><small>Up to six MP3 or M4A files. Only use music you have the rights to.</small></fieldset>
     <fieldset><legend>Your video overlay</legend><div class="up" id="u-overlay"></div><small>A clear PNG placed on top of GIFs, slow-mo and 360 videos. 720 × 1280 suits 360.</small></fieldset>
-    <fieldset><legend>Your LUT filters</legend><div class="up" id="u-lut"></div><small>Up to six .cube files, shown with the other filters. Choose ones made for normal video, not log footage.</small></fieldset>
     <fieldset class="wide clips"><legend>Intro and outro for slow-mo and 360 videos</legend>
       <canvas id="peek" width="270" height="480" role="img" aria-label="Preview of your intro and outro"></canvas>
       <div class="clipset">
@@ -210,11 +232,24 @@
         <button type="button" class="quiet" id="peekPlay">Play preview</button>
         <small>Your own can be a picture or a video. Videos play for up to 6 seconds, without their sound.</small>
       </div></fieldset>
+  </div></section>
+  <section data-name="Messages"><h3>Messages</h3>
+  <div class="fields">
     <label for="s-length">Video message length<select id="s-length"><option value="15">Up to 15 seconds</option><option value="30">Up to 30 seconds</option><option value="60">Up to 1 minute</option></select></label>
     <label for="s-asks">Questions for video messages<textarea id="s-asks" rows="4" maxlength="600"></textarea><small>One on each line. Guests see one at a time.</small></label>
     <label class="check" for="s-open"><input id="s-open" type="checkbox">Show messages in the guest gallery</label>
-    <label class="check" for="s-sound"><input id="s-sound" type="checkbox">Sounds</label>
-  </div>
+  </div></section>
+  <section data-name="Sharing"><h3>Sharing</h3>
+  <form id="cloudBox" hidden>
+    <h3>Online sharing</h3>
+    <p id="cloudState" role="status"></p>
+    <div class="row" id="cloudPair"><input id="cloudCode" aria-label="Code from your dashboard" placeholder="Code from your dashboard" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="main">Connect</button></div>
+    <button type="button" class="quiet" id="cloudLeave">Disconnect</button>
+  </form>
+  <div class="fields">
+    <label for="s-link">Gallery link for the QR code<input id="s-link" type="url" placeholder="https://"><small>For example, a shared album. Guests scan it after each print.</small></label>
+  </div></section>
+  <section data-name="Tools"><h3>Tools</h3>
   <div class="row">
     <button class="quiet" id="full">Full screen</button>
     <button class="quiet" id="openForms">Instructions, questions and terms</button>
@@ -222,6 +257,8 @@
     <button class="quiet" id="book">Open guestbook</button>
     <button class="quiet" id="wipe">Delete all prints and messages</button>
     <claude-share></claude-share>
+  </div>
+  </section>
   </div>
 </dialog>
 <input type="file" id="upfile" accept="image/*" hidden>
@@ -242,6 +279,7 @@
 <script src="motion.js"></script>
 <script src="glam.js"></script>
 <script src="scenes.js"></script>
+<script src="cams.js"></script>
 <script src="ai.js"></script>
 <script src="cloud.js"></script>
 <script src="app.js"></script>

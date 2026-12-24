@@ -21,7 +21,7 @@
       list.classList.toggle('up', up); list.style.width = Math.min(Math.max(r.width, 190), innerWidth - 16) + 'px'; list.style.maxHeight = Math.min(380, Math.max(110, up ? above : below)) + 'px';
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8)) + 'px'; list.style.top = (up ? r.top - gap - list.offsetHeight : r.bottom + gap) + 'px';
     };
-    const away = e => { if (!list.contains(e.target) && !b.contains(e.target)) close(); }, moved = e => { if (e.type === 'resize' || !list.contains(e.target)) close(); };
+    const away = e => { if (!list.contains(e.target) && !b.contains(e.target)) close(); }, moved = e => { if (e.type === 'resize' || !list.contains(e.target) && e.target.contains(b)) close(); };
     const cancel = e => e.preventDefault(); let box;
     function close() {
       if (open !== close) return; open = null; b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-activedescendant'); removeEventListener('pointerdown', away, true); removeEventListener('scroll', moved, true); removeEventListener('resize', moved); box.removeEventListener('cancel', cancel);

@@ -51,7 +51,7 @@ const Tether = (() => {
     async change(name, value) { await cam.setConfigValue(name, value); me.config = flat(await cam.getConfig()); },
     // the few settings worth having in a booth, by the names different makers use
     dials() { return [['Light sensitivity (ISO)', 'iso', 'isospeed'], ['Aperture', 'aperture', 'f-number'], ['Shutter speed', 'shutterspeed', 'shutterspeed2', 'exptime'], ['White balance', 'whitebalance'], ['Picture type', 'imageformat', 'imagequality', 'imagesize']].map(([label, ...names]) => { const c = names.map(n => me.config[n]).find(c => c && !c.readonly && c.choices?.length > 1); return c && {label, name: c.name, value: c.value, choices: c.choices}; }).filter(Boolean); },
-    raw() { const c = me.config.imageformat || me.config.imagequality; return /raw|nef|cr[23]|arw/i.test(c?.value || '') && !/\+|jpe?g/i.test(c.value); },
+    raw() { const c = me.config.imageformat || me.config.imagequality; return /raw|nef|cr[23]|arw/i.test(c?.value || ''); },
   };
   navigator.usb?.addEventListener('disconnect', async () => { if (cam && !(await me.known()).length) me.lose(); });
   return me;

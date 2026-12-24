@@ -671,7 +671,7 @@ function usbHelp() {
 function drawDials() {
   const on = source === 'tether'; $('camShot').hidden = !on; $('camDials').hidden = !on; if (!on) return $('camDials').replaceChildren();
   $('camDials').replaceChildren(...Tether.dials().map(d => { const l = make('label', {}, d.label), s = make('select'); s.append(...d.choices.map(c => new Option(c, c))); s.value = d.value; s.onchange = async () => { s.disabled = true; try { await Tether.change(d.name, s.value); } catch (e) { console.warn(e.message); toast('The camera did not accept that. Check its mode dial: M allows the most settings.'); } drawDials(); }; l.append(s); return l; }));
-  if (Tether.raw()) $('camDials').append(make('p', {className: 'note wide'}, 'The camera is saving RAW only, which the booth cannot open. Choose a JPEG picture type.'));
+  if (Tether.raw()) $('camDials').append(make('p', {className: 'note wide'}, 'The camera is saving RAW (NEF or CR2) files, which the booth cannot open. Choose a JPEG-only picture type, such as JPEG Fine.'));
 }
 $('s-cam').onchange = e => { set.cam = e.target.value; if (set.cam !== 'usb') set.camName = set.cam ? e.target.selectedOptions[0].textContent : ''; store(); camNow = null; tryCam(); };
 $('camTest').onclick = tryCam;

@@ -1,0 +1,22 @@
+/* the booth's own dropdowns, see pick.js */
+select.picksrc{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;margin:0!important;opacity:0;pointer-events:none}
+button.pick,.card button.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:48px;min-height:48px;margin-top:6px;padding:0 14px;border:2px solid #2a061033;border-radius:12px;background:#fff;color:#2a0610;font:400 16px/1.2 Figtree,system-ui,sans-serif;text-align:left;transition:border-color .2s,box-shadow .2s}
+button.pick[hidden]{display:none}button.pick:active{scale:1}button.pick:disabled{opacity:.5}
+.card button.pick{margin-top:0;height:50px;font-size:17px}
+button.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.pick::after{content:"";flex:none;width:9px;height:9px;margin:-5px 3px 0 0;border:solid var(--v);border-width:0 2.5px 2.5px 0;border-radius:1px;rotate:45deg;transition:rotate .35s cubic-bezier(.3,1.5,.5,1),margin .35s}
+button.pick:hover{border-color:#2a061066}
+button.pick[aria-expanded=true]{border-color:var(--v);box-shadow:0 0 0 3px color-mix(in srgb,var(--v) 18%,transparent)}
+button.pick[aria-expanded=true]:focus-visible{outline:0}
+button.pick[aria-expanded=true]::after{rotate:225deg;margin-top:5px}
+.picklist{position:fixed;inset:auto;margin:0;padding:6px;border:0;border-radius:16px;background:#fff;color:#2a0610;box-shadow:0 0 0 1px #2a06101f,0 6px 14px #2a061024,0 22px 50px #2a061047;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#2a061040 transparent;color-scheme:light;font:400 16px/1.25 Figtree,system-ui,sans-serif;text-align:left;user-select:none;-webkit-user-select:none;animation:picked .28s cubic-bezier(.2,.9,.3,1)}
+.picklist.up{animation-name:pickedup}
+.pickrow{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:46px;padding:8px 12px;border-radius:11px;cursor:pointer;overflow-wrap:anywhere;animation:pickrow .32s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i)*18ms)}
+.pickrow.at{background:color-mix(in srgb,var(--v) 11%,transparent)}
+.picklist .pickrow[aria-selected=true]{background:var(--v);color:#fff;font-weight:700}
+.picklist .pickrow[aria-selected=true].at{box-shadow:inset 0 0 0 2px #ffffff80}
+.pickrow[aria-selected=true]::after{content:"";flex:none;width:7px;height:13px;margin:-4px 4px 0 0;border:solid #fff;border-width:0 2.5px 2.5px 0;rotate:42deg}
+@keyframes picked{from{clip-path:inset(0 0 100% round 16px);opacity:.4}to{clip-path:inset(-60px round 16px)}}
+@keyframes pickedup{from{clip-path:inset(100% 0 0 round 16px);opacity:.4}to{clip-path:inset(-60px round 16px)}}
+@keyframes pickrow{from{opacity:0;translate:0 -8px}}
+@media(prefers-reduced-motion:reduce){.picklist,.pickrow{animation:none}button.pick::after{transition:none}}

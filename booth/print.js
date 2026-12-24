@@ -78,7 +78,7 @@ function drawDemo(c, W, H, t, only) {
   if (!only) { const g = c.createRadialGradient(W * .4, H * .25, 0, W * .5, H * .4, W * .75); g.addColorStop(0, '#7fb3ab'); g.addColorStop(.6, '#3f7f7c'); g.addColorStop(1, '#23504f'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   const act = Math.floor(t / 2.4) % 3;
   demoPeople(W, H, t).forEach(({x, y, r, e}, k) => {
-    const g = GUESTS[k][(act + k) % 3]; if (!g.complete || !g.naturalWidth) return;
+    const g = GUESTS[k][k === 2 ? 2 : (act + k) % 3]; if (!g.complete || !g.naturalWidth) return;
     c.save(); c.translate(x, y); c.rotate(r); if (!only) { c.shadowColor = '#0a1f1f70'; c.shadowBlur = e * .5; c.shadowOffsetY = e * .12; } c.drawImage(g, -3.1 * e, -2.85 * e, 6.2 * e, 8 * e); c.restore();
   });
 }

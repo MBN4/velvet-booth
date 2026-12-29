@@ -29,10 +29,11 @@ function drawProps(c, faces, id) {
 }
 
 // Stickers: the same props as cut-outs, and words that look like they came off a sticker sheet
+let wordSticker;
 {
   const cut = n => { const p = PROPS.find(p => p.name === n), q = p.on[0]; return {name: n, w: q.size[0] * 100, h: q.size[1] * 100, img: q.img, thumb: p.thumb, load: q.load}; };
-  const words = (name, fill, tilt = -.06) => { const c = document.createElement('canvas'), x = c.getContext('2d'), s = {name, w: 460, h: 190, img: c, load: async () => { await document.fonts.load('96px Shrikhand').catch(() => {}); draw(); }}; c.width = 920; c.height = 380;
-    const draw = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 920, 380); x.translate(460, 190); x.rotate(tilt); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; let z = 200; do x.font = `${z -= 4}px Shrikhand, Georgia, serif`; while (x.measureText(name).width > 780); x.shadowColor = '#0006'; x.shadowBlur = 14; x.shadowOffsetY = 7; x.strokeStyle = '#fff'; x.lineWidth = 46; x.strokeText(name, 0, 6); x.shadowColor = 'transparent'; x.fillStyle = fill; x.fillText(name, 0, 6); s.thumb = c.toDataURL(); }; draw(); document.fonts.load('96px Shrikhand').then(draw, () => {}); return s; };
+  const words = (name, fill, tilt = -.06) => { const c = document.createElement('canvas'), x = c.getContext('2d'), lines = name.split('\n'), s = {name: lines.join(' '), w: 460, h: 190, img: c, load: async () => { await document.fonts.load('96px Shrikhand').catch(() => {}); draw(); }}; c.width = 920; c.height = 380;
+    const draw = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 920, 380); x.translate(460, 190); x.rotate(tilt); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; let z = 200; do x.font = `${z -= 4}px Shrikhand, Georgia, serif`; while (lines.some(l => x.measureText(l).width > 780) || z * lines.length > 290 && lines.length > 1); x.shadowColor = '#0006'; x.shadowBlur = 14; x.shadowOffsetY = 7; x.strokeStyle = '#fff'; x.lineWidth = Math.min(46, z * .34); const each = fn => lines.forEach((l, i) => fn(l, 6 + (i - (lines.length - 1) / 2) * z * .92)); each((l, y) => x.strokeText(l, 0, y)); x.shadowColor = 'transparent'; x.fillStyle = fill; each((l, y) => x.fillText(l, 0, y)); s.thumb = c.toDataURL(); }; draw(); document.fonts.load('96px Shrikhand').then(draw, () => {}); return s; };
   STICKERS.unshift(...['Aviators', 'Heart glasses', 'Star glasses', 'Crown', 'Flower crown', 'Party hat', 'Top hat', 'Cowboy hat', 'Moustache', 'Bow tie', 'Halo', 'Horns'].map(cut));
-  STICKERS.push(words('Hooray!', '#d61f45'), words('Cheers', '#0d6b62', .05), words('Love this', '#c2366f'), words('Best night', '#5a2a9c', .04), words('So fancy', '#b9770c'));
+  wordSticker = words; STICKERS.push(words('Hooray!', '#d61f45'), words('Cheers', '#0d6b62', .05), words('Love this', '#c2366f'), words('Best night', '#5a2a9c', .04), words('So fancy', '#b9770c'));
 }

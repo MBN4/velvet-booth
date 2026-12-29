@@ -60,6 +60,7 @@ function drawPrint(c, job, text, {scale = 1, n = 0, dev = () => 1, t = 0, T = 1}
   if (M.clip && BRAND.overlay) return drawStickers(c, job); // the host's own artwork replaces the event name
   const [a, b] = M.foot, pad = W * .09, mid = (a + b) / 2;
   if (F.plate && !M.clip) { c.fillStyle = F.plate; c.beginPath(); const m = (b - a) * .14; c.rect(M.cells[0][0], a + m, W - 2 * M.cells[0][0], b - a - 2 * m); c.fill(); }
+  if (F.trim && !M.clip) { c.save(); F.trim(c, W, H); c.restore(); } // garlands and the like, hanging over the top edge
   c.fillStyle = M.clip ? '#fff' : F.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
   if (BRAND.logo) { const L = BRAND.logo, k = Math.min((W - pad * 2) / L.width, (b - a) * (text.line2 ? .44 : .6) / L.height); c.drawImage(L, W / 2 - L.width * k / 2, mid - (text.line2 ? (b - a) * .09 : 0) - L.height * k / 2, L.width * k, L.height * k); }
   else { fitText(c, text.title, W - pad * 2, (b - a) * .36); c.fillText(text.title, W / 2, mid - (text.line2 ? (b - a) * .1 : 0)); }

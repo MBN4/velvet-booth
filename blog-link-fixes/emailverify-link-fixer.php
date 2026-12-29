@@ -57,8 +57,8 @@ if ( is_admin() && ! class_exists( 'EVLF_Link_Fixer', false ) ) {
 				array( 11, 'reduce-spam-complaints', array( 'SPF' ), self::SITE . '/services/spf-checker/', self::SITE . '/tools/spf-checker/' ),
 				array( 12, 'reduce-spam-complaints', array( 'DKIM' ), self::SITE . '/services/dkim-checker/', self::SITE . '/tools/dkim-checker/' ),
 				array( 13, 'reduce-spam-complaints', array( 'DMARC' ), self::SITE . '/services/dmarc-checker/', self::SITE . '/tools/dmarc-checker/' ),
-				// Item 14 is skipped on purpose: /tools/ does not exist yet. To fix it, choose a page and uncomment:
-				// array( 14, 'category/compliance-and-security', array( 'checkers and generators' ), self::SITE . '/tools/', self::SITE . '/tools/dmarc-checker/' ),
+				// The doc suggests /tools/, which does not exist yet, so this goes to the DMARC Checker.
+				array( 14, 'category/compliance-and-security', array( 'checkers and generators' ), self::SITE . '/tools/', self::SITE . '/tools/dmarc-checker/' ),
 				array( 15, 'how-to-verify-an-email-address', array( 'free email verifier' ), self::SITE . '/tools/free-email-verifier/', $verify ),
 				array( 16, 'role-based-emails', array( 'hard bounces' ), 'https://docs.google.com/document/d/1FrOr_mAO39HR7QyP5Uo0SRG_ME3Guqcfb6hRNerTSg8/edit?usp=sharing', self::SITE . '/blog/hard-vs-soft-email-bounces/' ),
 				array( 17, 'email-inbox-placement', array( 'Bulk verification' ), $finder, $bulk ),
@@ -531,7 +531,7 @@ if ( is_admin() && ! class_exists( 'EVLF_Link_Fixer', false ) ) {
 			foreach ( $names as $status => $name ) {
 				echo esc_html( $name . ': ' . $counts[ $status ] ) . ' &nbsp; ';
 			}
-			echo '</p><p>Item 14 is skipped until there is a /tools/ page or you choose a specific tool page.</p>';
+			echo '</p>';
 
 			if ( ! EVLF_PREVIEW ) {
 				echo '<form method="post">';

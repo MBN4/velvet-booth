@@ -4,13 +4,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SPRING = CSS.supports('transition-timing-function', 'linear(0,1)') ? getComputedStyle(document.documentElement).getPropertyValue('--spring').trim() : 'cubic-bezier(.3,1.5,.5,1)';
 const anim = (el, k, o) => el.animate(k, {fill: 'both', ...o, duration: calm ? 1 : o.duration}).finished.catch(() => {});
-const COLORS = {Crimson: ['#8c1230', '#4a0a1d', '#26040f'], Midnight: ['#1d3a8f', '#0f1f52', '#060d27'], Emerald: ['#0c6b4c', '#073e2d', '#031c14'], Plum: ['#6a1f83', '#3a1049', '#1a0622']};
+const COLORS = {Crimson: ['#8c1230', '#4a0a1d', '#26040f'], Midnight: ['#1d3a8f', '#0f1f52', '#060d27'], Emerald: ['#0c6b4c', '#073e2d', '#031c14'], Plum: ['#6a1f83', '#3a1049', '#1a0622'], ...Object.fromEntries(THEMES.map(t => [t.name, t.curtain]))};
 
 /* settings */
-const set = {title: 'Say Velvet!', line2: 'Step in, strike a pose', curtain: 'Crimson', count: '3', idle: '90', link: '', pin: '', key: '0', strength: '1', length: '30', open: false, hide: [], help: true, helpText: {...HELP}, voice: false, voiceName: '', intro: 'None', outro: 'None', bye: 'Thanks for coming', spin: '8', over: 'None', tune: 'No music', survey: false, questions: [{ask: 'How was your time in the booth?', kind: 'stars', options: [], must: false}, {ask: 'What was the best part of tonight?', kind: 'choice', options: ['The music', 'The food', 'The people', 'This booth'], must: false}], terms: false, termsText: TERMS, termsSign: false, share: false, signing: true, cam: '', camName: '', mirror: 'auto', turn: '0', res: 'std', asks: 'What is your best memory of tonight?\nWhat advice would you give the hosts?\nTell us how you all met.\nWhat should happen at the next party?', sound: true};
+const set = {theme: '', title: 'Say Velvet!', line2: 'Step in, strike a pose', curtain: 'Crimson', count: '3', idle: '90', link: '', pin: '', key: '0', strength: '1', length: '30', open: false, hide: [], help: true, helpText: {...HELP}, voice: false, voiceName: '', intro: 'None', outro: 'None', bye: 'Thanks for coming', spin: '8', over: 'None', tune: 'No music', survey: false, questions: [{ask: 'How was your time in the booth?', kind: 'stars', options: [], must: false}, {ask: 'What was the best part of tonight?', kind: 'choice', options: ['The music', 'The food', 'The people', 'This booth'], must: false}], terms: false, termsText: TERMS, termsSign: false, share: false, signing: true, cam: '', camName: '', mirror: 'auto', turn: '0', res: 'std', asks: 'What is your best memory of tonight?\nWhat advice would you give the hosts?\nTell us how you all met.\nWhat should happen at the next party?', sound: true};
+const WORDS = {title: set.title, line2: set.line2, bye: set.bye}; // the wording before any theme or host changes it
 try { Object.assign(set, JSON.parse(localStorage.getItem('booth-setup') || '{}')); } catch {}
 set.helpText = {...HELP, ...set.helpText};
 if (!COLORS[set.curtain]) set.curtain = 'Crimson';
+const theme = () => THEMES.find(t => t.name === set.theme);
 function applySettings() {
   $('title').textContent = set.title || 'Photo booth'; $('line2').textContent = set.line2;
   const c = COLORS[set.curtain], r = document.documentElement.style;
@@ -31,7 +33,8 @@ const wake = () => { try { ac ||= new (window.AudioContext || webkitAudioContext
 function tone(f, len = .12, vol = .15, type = 'sine', to = f) { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(ac.destination); o.start(); o.stop(t + len); }
 function noise(len, vol, freq) { if (!ac || !set.sound) return; const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.5); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(ac.destination); s.start(); }
 
-function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 3200); }
+function toast(s, ms = 3200) { const e = $('toast'); if (e.showPopover) { e.popover = 'manual'; if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } // as a popover it also shows on top of Setup
+  e.textContent = s; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), ms); }
 const VIEWS = ['attract', 'booth', 'review', 'share', 'gallery', 'layouts', 'editor', 'survey', 'forms'];
 function show(v) { body.dataset.view = v; if (v !== 'review') stopTune(); if (v !== 'share') { $('finalv').pause(); body.classList.remove('checking'); } for (const x of VIEWS) $(x).inert = x !== v; }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
@@ -81,6 +84,8 @@ function radio(box, list, get, pick) {
   box.sync = () => [...box.children].slice(0, list.length).forEach((x, i) => x.setAttribute('aria-checked', list[i][0] === get()));
 }
 const svg = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true">${d}</svg>`; return t.content.firstChild; };
+const startFrame = () => { const own = FRAMES.findIndex(f => f.custom), i = own < 0 && set.theme ? FRAMES.findIndex(f => f.theme === set.theme) : own; return Math.max(0, i); }; // the host's own frame, then the theme's
+const fits = x => !x.theme || x.theme === set.theme, lead = list => [...list.filter(([, , t]) => t), ...list.filter(([, , t]) => !t)]; // the theme's own things come first
 const text = () => ({title: set.title || 'Photo booth', line2: set.line2});
 const clipText = () => ({...text(), colors: COLORS[set.curtain], bye: set.bye || 'Thank you'});
 const words = j => ({...text(), answers: guest.answers?.map(a => a.answer), sign: j.ink});
@@ -168,12 +173,14 @@ function picker(box, kind, st, pick, looks) {
   const items = kind === 'look' ? FILTERS.map((n, i) => [i, [looks[i], n]]) : kind === 'glam' ? GLAM.map((g, i) => [i, [looks[i], g.name]])
     : kind === 'scene' ? SCENES.map((s, i) => [i, [s.thumb ? pic(s.thumb) : s.art ? thumb(s.art()) : s.blur ? blurIcon() : crossed(), s.name]])
     : PROPS.map((p, i) => [i, [p.on ? pic(p.thumb) : crossed(), p.name]]);
+  const mine = theme() && (kind === 'look' ? themeLook() : kind === 'scene' ? SCENES.indexOf(theme().scene) : 0); if (mine > 0) items.splice(1, 0, ...items.splice(mine, 1)); // the theme's own goes right after "none"
   const slide = document.createElement('label'), r = Object.assign(document.createElement('input'), {type: 'range', min: .15, max: 1, step: .05, id: 'soft-' + box.id}); slide.className = 'smoothing'; slide.append('Smoothing', r);
   const showSlide = () => { if (kind !== 'glam') return; r.value = st.soft; slide.hidden = !st.glam; };
   radio(box, items, () => st[key], i => { pick(key, i); showSlide(); });
   if (kind === 'glam') { r.oninput = () => { if (st === live) st.soft = +r.value; }; r.onchange = () => pick('soft', +r.value); box.append(slide); showSlide(); }
 }
-function useLuts(own = []) { LUTS.length = LUTS_MADE; LUTS.push(...own); FILTERS.length = LUT_BASE; FILTERS.push(...LUTS.map(l => l.name)); while (thumbs.length < FILTERS.length) thumbs.push(canvas(110, 110)); }
+const themeLook = () => theme() ? LUT_BASE + LUTS_MADE : 0, fresh = () => ({...START, filter: themeLook()}); // what every guest starts with
+function useLuts(own = []) { LUTS.length = LUTS_MADE; if (theme()) LUTS.push(theme().lut); LUTS.push(...own); FILTERS.length = LUT_BASE; FILTERS.push(...LUTS.map(l => l.name)); while (thumbs.length < FILTERS.length) thumbs.push(canvas(110, 110)); }
 useLuts();
 let deck = 'look';
 function setDeck(k) { deck = k; document.querySelectorAll('#deckTabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.kind === k)); $('filters').scrollTo(0, 0); picker($('filters'), k, live, (key, i) => key === 'scene' || key === 'prop' ? pickLive(key, i) : live[key] = i, k === 'glam' ? glams : thumbs); }
@@ -290,7 +297,7 @@ $('shutter').onclick = async () => {
       if (id !== run) return;
     }
     if (M.burst && !M.slow) { shots.push(...shots.slice(1, -1).reverse()); crops.push(...crops.slice(1, -1).reverse()); }
-    job = {mode, raw: shots, crops, an: [], demo: source === 'demo', ...extras(M), filter: live.filter, glam: live.glam, soft: live.soft, scene: readyFor.scene, prop: readyFor.prop, frame: FRAMES.findIndex(f => f.custom), stickers: []}; if (job.frame < 0) job.frame = 0;
+    job = {mode, raw: shots, crops, an: [], demo: source === 'demo', ...extras(M), filter: live.filter, glam: live.glam, soft: live.soft, scene: readyFor.scene, prop: readyFor.prop, frame: startFrame(), stickers: []};
     if (shots.length > 4) $('aiwait').textContent = 'Developing';
     await applyLook(job); $('aiwait').textContent = ''; if (id !== run) return; await survey(); if (id === run) await develop(id);
   } finally { busy = false; if (cell) { cell = 0; fitLive(); } $('aiwait').textContent = ''; body.classList.remove('shooting'); $('tray').replaceChildren(); $('count').textContent = ''; $('pose').style.opacity = ''; $('pose').getAnimations().forEach(a => a.cancel()); }
@@ -368,7 +375,7 @@ async function message(id, M) {
   if (filmed() && !mic) { $('aiwait').textContent = 'Starting the microphone'; await getMic(); $('aiwait').textContent = ''; if (id !== run) return; }
   await document.fonts.load('40px Shrikhand').catch(() => {});
   await countdown(id, 3, 'Get ready'); Voice.hush(); if (id !== run) return;
-  const c = canvas(M.W, M.H), x = c.getContext('2d'), [cx, cy, cw, ch] = M.cells[0], frame = Math.max(0, FRAMES.findIndex(f => f.custom));
+  const c = canvas(M.W, M.H), x = c.getContext('2d'), [cx, cy, cw, ch] = M.cells[0], frame = startFrame();
   drawPrint(x, {mode: 'guest', frame, stickers: [], fil: [view]}, text());
   const poster = canvas(360, 520), out = c.captureStream(30); mic?.getAudioTracks().forEach(t => out.addTrack(t.clone()));
   const rec = new MediaRecorder(out, {mimeType: type, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3}), parts = [];
@@ -456,7 +463,7 @@ function setTab(t) {
   const box = document.createElement('div'); $('options').replaceChildren(box);
   if (t === 'stickers') {
     box.className = 'looks three stick';
-    STICKERS.forEach((s, i) => { const b = document.createElement('button'); b.ariaLabel = 'Add ' + s.name.toLowerCase(); b.append(pic(s.thumb || s.img.src)); b.onclick = async () => { const j = job; try { await s.load?.(); } catch { return toast(NOART); } if (job === j) addSticker(i); }; box.append(b); });
+    lead(STICKERS.map((s, i) => [s, i, s.theme])).filter(([s]) => fits(s)).forEach(([s, i]) => { const b = document.createElement('button'); b.ariaLabel = 'Add ' + s.name.toLowerCase(); b.append(pic(s.thumb || s.img.src)); b.onclick = async () => { const j = job; try { await s.load?.(); } catch { return toast(NOART); } if (job === j) addSticker(i); }; box.append(b); });
   } else if (t === 'over') {
     box.className = 'looks three'; const back = job.clip ? null : thumb(job.fil[0]);
     radio(box, OVERLAYS.map((o, i) => { const c = canvas(110, 110), x = c.getContext('2d'); if (back) x.drawImage(back, 0, 0); else { x.fillStyle = '#3d1a4a'; x.fillRect(0, 0, 110, 110); } if (o.draw) { x.save(); x.scale(.4, .4); o.draw(x, 275, 275, 900, 4000); x.restore(); } return [i, [o.draw ? c : crossed(), o.name]]; }), () => job.over, i => { job.over = i; need = true; }); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Overlay');
@@ -468,7 +475,7 @@ function setTab(t) {
     picker(box, t, job, pickJob, t === 'glam' ? g : t === 'look' ? FILTERS.map((n, i) => { const c = canvas(110, 110); c.getContext('2d').drawImage(fxS(m, lutOf(i)), 0, 0); return c; }) : []);
   } else {
     box.className = 'looks three'; box.setAttribute('role', 'radiogroup');
-    radio(box, FRAMES.map((f, i) => { const c = canvas(150, 150), x = c.getContext('2d'); x.scale(.5, .5); f.bg(x, 300, 300); x.drawImage(job.fil[0], 0, 0, job.fil[0].width, Math.min(job.fil[0].width, job.fil[0].height), 36, 36, 228, 228); return [i, [c, f.name]]; }), () => job.frame, i => { job.frame = i; need = true; });
+    radio(box, lead(FRAMES.map((f, i) => [f, i, f.theme])).filter(([f]) => fits(f)).map(([f, i]) => { const c = canvas(150, 150), x = c.getContext('2d'); x.scale(.5, .5); f.bg(x, 300, 300); x.drawImage(job.fil[0], 0, 0, job.fil[0].width, Math.min(job.fil[0].width, job.fil[0].height), 36, 36, 228, 228); return [i, [c, f.name]]; }), () => job.frame, i => { job.frame = i; need = true; });
   }
 }
 function signTab(box) {
@@ -629,7 +636,7 @@ async function reset() {
   guide.close();   film_?.end(); asking?.stop(); guest = {files: []};
   const id = ++run; show('attract'); $('attract').style.opacity = 0; body.classList.remove('printing', 'parted'); noise(.8, .1, 420);
   await Curtain.close(); $('attract').style.opacity = ''; if (id !== run) return;
-  stopCamera(); source = null; camNow = null; dropJob(); mode = set.hide.includes('photo') ? '' : 'photo'; cell = 0; if (!mode) useLayouts(); Object.assign(live, START); book = false; forget(pending); pending = null; asked = 0; stopMic(); setGuest(); readyFor = {scene: 0, prop: 0}; $('modes').sync(); setDeck('look');
+  stopCamera(); source = null; camNow = null; dropJob(); mode = set.hide.includes('photo') ? '' : 'photo'; cell = 0; if (!mode) useLayouts(); Object.assign(live, fresh()); book = false; forget(pending); pending = null; asked = 0; stopMic(); setGuest(); readyFor = {scene: 0, prop: 0}; $('modes').sync(); setDeck('look');
 }
 let idle; function poke() { clearTimeout(idle); if (body.dataset.view !== 'attract') idle = setTimeout(() => busy ? poke() : reset(), ['layouts', 'editor', 'forms'].includes(body.dataset.view) ? 9e5 : +set.idle * 1000); }
 for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, poke, {passive: true});
@@ -639,7 +646,7 @@ $('book').onclick = () => { $('setup').close(); openGallery(true); };
 $('openSetup').onclick = () => { if (set.pin) { $('pintry').value = ''; $('pinmsg').textContent = ''; $('pinbox').showModal(); } else openSetup(); };
 $('pinform').onsubmit = e => { e.preventDefault(); if ($('pintry').value === set.pin) { $('pinbox').close(); openSetup(); } else { $('pinmsg').textContent = 'That PIN does not match.'; $('pintry').select(); } };
 $('full').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { toast('Full screen is not available in this browser.'); } $('setup').close(); };
-$('wipe').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete all'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete all prints and messages'; }, 3500); return; }
+$('wipe').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; const n = prints.filter(p => p.link && !p.up).length, wait = n ? 8000 : 3500; b.textContent = n ? `${n} not sent online yet. Tap again to delete anyway` : 'Tap again to delete all'; if (n) toast(`If you delete now, ${n === 1 ? 'one guest’s QR code' : `the QR codes for ${n} prints`} will never open. Wait until the booth is online and everything is sent.`, wait); setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete all prints and messages'; }, wait); return; }
   prints.forEach(p => p.url && URL.revokeObjectURL(p.url)); prints = []; try { db?.transaction('prints', 'readwrite').objectStore('prints').clear(); } catch {} b.textContent = 'All deleted'; };
 
 /* choosing a camera */
@@ -685,7 +692,7 @@ $('camShot').onclick = async e => { const b = e.target; b.disabled = true; camSa
 for (const k of ['mirror', 'turn', 'res']) { $('s-' + k).value = set[k]; $('s-' + k).onchange = e => { set[k] = e.target.value; store(); if (k === 'res' && source === 'camera') tryCam(); }; }
 (function camLoop() { requestAnimationFrame(camLoop); if (!$('setup').open || !filmed()) return; frameInto($('camPeek'), mirrored(), peekHold); })();
 navigator.mediaDevices?.addEventListener?.('devicechange', () => { if ($('setup').open) fillCams(); });
-const openSetup = () => { $('setup').showModal(); $('setupBody').scrollTop = 0; $('camLight').className = ''; camSay(set.cam ? 'Press Test camera to check it.' : 'Press Test camera to see the picture and find every camera.'); $('camPeek').getContext('2d').clearRect(0, 0, 640, 400); fillCams(); drawDials(); };
+const openSetup = () => { $('setup').showModal(); drawThemes(); $('setupBody').scrollTop = 0; $('camLight').className = ''; camSay(set.cam ? 'Press Test camera to check it.' : 'Press Test camera to see the picture and find every camera.'); $('camPeek').getContext('2d').clearRect(0, 0, 640, 400); fillCams(); drawDials(); };
 { // side navigation follows the page
   const secs = [...document.querySelectorAll('#setupBody section')], nav = $('setupNav'), at = i => [...nav.children].forEach((b, n) => { b.setAttribute('aria-current', n === i); if (n === i && nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - 60, behavior: 'smooth'}); });
   nav.append(...secs.map(s => make('button', {type: 'button', className: '', onclick: () => $('setupBody').scrollTo({top: s.offsetTop - $('setupBody').offsetTop, behavior: calm ? 'auto' : 'smooth'})}, s.dataset.name))); at(0);
@@ -735,7 +742,7 @@ function useFiles() {
   useLuts(get('lut'));
   const i = FRAMES.findIndex(f => f.custom); if (i >= 0) FRAMES.splice(i, 1);
   const fr = get('frame')[0]; if (fr) FRAMES.push({name: 'Event', custom: true, ink: '#2a0610', plate: '#fffaf0', bg(c, W, H) { const p = fr.pic, k = Math.max(W / p.width, H / p.height); c.drawImage(p, (W - p.width * k) / 2, (H - p.height * k) / 2, p.width * k, p.height * k); }});
-  while (SCENES.at(-1).custom) SCENES.pop(); get('scene').forEach((f, n) => SCENES.push({name: 'Event ' + (n + 1), custom: true, art: () => f.pic}));
+  while (SCENES.at(-1).custom) SCENES.pop(); if (theme()) SCENES.push(theme().scene); get('scene').forEach((f, n) => SCENES.push({name: 'Event ' + (n + 1), custom: true, art: () => f.pic}));
   for (const kind of ['logo', 'frame', 'scene', 'overlay', 'music', 'lut', 'intro', 'outro', 'host']) {
     const mine = get(kind), add = document.createElement('button'); add.textContent = kind === 'scene' ? 'Add a scene' : kind === 'music' ? 'Add a song' : kind === 'lut' ? 'Add a LUT' : kind === 'host' ? mine.length ? 'Replace' : 'Choose a video' : kind === 'intro' || kind === 'outro' ? mine.length ? 'Replace' : 'Use your own' : mine.length ? 'Replace' : 'Choose a picture'; add.onclick = () => { $('upfile').dataset.kind = kind; $('upfile').accept = {music: 'audio/*,.mp3,.m4a,.wav', lut: '', host: 'video/*', intro: 'video/*,image/*', outro: 'video/*,image/*'}[kind] ?? 'image/*'; $('upfile').click(); };
     (kind === 'host' ? hostUp : $('u-' + kind)).replaceChildren(...mine.map(f => { const b = document.createElement('button'); if (!f.pic) { b.className = 'song'; b.ariaLabel = 'Remove ' + f.name; b.append(f.name + '  ×'); } else { b.className = 'pic'; b.ariaLabel = 'Remove this picture'; b.append(pic(f.url)); } b.onclick = () => { drop(f); useFiles(); }; return b; }), ...(mine.length < 6 ? [add] : []));
@@ -764,7 +771,23 @@ $('upfile').onchange = async e => {
   } catch { toast('That file could not be opened as a picture. Choose a JPEG or PNG.'); }
   if (kind === 'art') { artDone?.(item); artDone = null; }
 };
-useFiles();
+useFiles(); Object.assign(live, fresh());
+
+/* the event theme */
+function pickTheme(name) {
+  const t = THEMES.find(t => t.name === name); set.theme = t ? name : ''; set.curtain = t ? name : 'Crimson'; set.over = t ? t.over : 'None';
+  for (const k in WORDS) if (set[k] === WORDS[k] || THEMES.some(x => x[k] === set[k])) { set[k] = (t || WORDS)[k]; $('s-' + k).value = set[k]; } // words the host wrote are left alone
+  store(); useFiles(); Object.assign(live, fresh()); setDeck(deck); useLayouts(); themeBox.sync();
+}
+const themeBox = $('s-theme'), themeCards = [null, ...THEMES].map(t => [t ? t.name : '', [canvas(240, 360), label(t ? t.name : 'No theme')]]);
+radio(themeBox, themeCards, () => set.theme, pickTheme);
+let themesDrawn = false;
+async function drawThemes() { // each card is a small print, made the same way as a real one
+  if (themesDrawn) return; themesDrawn = true; await Promise.all([document.fonts.load('40px Shrikhand'), document.fonts.load('600 20px Figtree'), demoReady]).catch(() => {});
+  for (const [name, [cv]] of themeCards) { const t = THEMES.find(t => t.name === name), p = canvas(540, 705), c = p.getContext('2d');
+    if (t) { const back = pic(t.scene.thumb); await back.decode().catch(() => { themesDrawn = false; }); if (back.naturalWidth) c.drawImage(back, -82, 0, 705, 705); const g = canvas(940, 705); drawDemo(g.getContext('2d'), 940, 705, 1, true); c.drawImage(g, -200, 30); } else c.drawImage(poseShot(1), 290, 0, 735, 960, 0, 0, 540, 705);
+    const f = Math.max(0, FRAMES.findIndex(f => f.theme === name)); drawPrint(cv.getContext('2d'), {mode: 'photo', frame: t ? f : 0, stickers: [], fil: [t ? fxS(p, t.lut) : p]}, t || WORDS, {scale: .2}); }
+}
 let peeking = 0;
 $('peekPlay').onclick = async () => {
   const me = ++peeking, cv = $('peek'), c = cv.getContext('2d'), W = cv.width, H = cv.height, back = canvas(1280, 960), said = clipText(), cue = k => cueClip(CLIPS[k].find(o => o.name === set[k])).catch(() => { toast(`Your ${k} could not be played.`); return null; });

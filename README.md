@@ -32,10 +32,14 @@ Choose one in the booth under **Setup > Camera**.
 
 USB control uses [web-gphoto2](https://github.com/GoogleChromeLabs/web-gphoto2) (LGPL, in `booth/tether/`). It needs the two `Cross-Origin-*` headers in `vercel.json`. macOS: close Photos and Image Capture first. Windows: install the WinUSB driver for the camera with Zadig. Set the camera to JPEG.
 
+## Event themes
+
+Choose one in the booth under **Setup > Theme**: Mayun, Dholki, Mehndi, Nikkah, Barat, Walima, Mangni, Eid, Basant or Independence Day. A theme sets the curtain, print frame, filter, overlay and wording, and adds its own backdrop and stickers. Guests can still change their print. An event name, logo or frame of your own is kept. To add or change a theme, edit `booth/themes.js`.
+
 ## Pictures
 
-The backdrops, props and demo guests are 3D renders made for this booth. `art/` has the Blender scripts (`pip install bpy`), which light them with CC0 panoramas from Poly Haven placed in `art/hdri/`.
+The backdrops, props and demo guests are 3D renders made for this booth. `art/` has the Blender scripts (`pip install bpy`), which light them with CC0 panoramas from Poly Haven placed in `art/hdri/`. `art/desi.py` makes the theme backdrops.
 
 ## On your own computer
 
-`npm install`, then `npm run dev` (nothing is kept). With that running, `npm test` runs the server checks, and `node test/visit.cjs` does a full visit in a browser (needs Playwright). `node test/cameras.cjs desk`, `phone` and `usb` check the cameras with pretend ones. Run one `npm run dev` per folder at a time.
+`npm install`, then `npm run dev` (nothing is kept). With that running, `npm test` runs the server checks, and `node test/visit.cjs` does a full visit in a browser (needs Playwright). `node test/cameras.cjs desk`, `phone` and `usb` check the cameras with pretend ones, and `node test/themes.cjs` checks the themes. Run one `npm run dev` per folder at a time.
